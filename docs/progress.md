@@ -21,9 +21,26 @@ States: Not started, In progress, In review (pull request open), Waiting on you 
 
 ## Waiting on you
 
-Things only the owner can do or decide. Each says what unblocks it.
+Things only the owner can do or decide. Each says what unblocks it, and the default the agent uses until it's answered. When one is answered, record the answer in `docs/plan.md` or `docs/decisions.md` and remove it here.
 
-- **How phones on mobile data reach the app for the human checks** (needed before milestone 3's human check). Options: everyone on the laptop's Wi-Fi (no setup, but it doesn't test mobile data), a tunnel to the laptop, or a small hosted instance. Your choice, and any account it needs, is yours.
+**Decisions**
+
+- **How phones on mobile data reach the app for the human checks** (needed before milestone 3's human check). Options: everyone on the laptop's Wi-Fi (no setup, but it doesn't test mobile data), a tunnel to the laptop, or a small hosted instance. Your choice, and any account it needs, is yours. Default: Wi-Fi only; the mobile data part of the check waits.
+- **Language of the app.** Default: English only, with all text in one place so a translation can be added later.
+- **Look and feel.** Default: simple and phone-first, following the phone's light or dark mode, with large buttons (the buzzer fills most of the screen).
+
+**Defaults in `docs/plan.md` to confirm** (the agent goes ahead with them)
+
+- Host leaving: after 60 seconds away, the role passes to the earliest-joined connected player (alternatives: close the room, or the host picks a successor).
+- The host also plays in the buzzer room (controls and a buzzer), rather than only running the quiz.
+- Limits: 4-character join codes, 20 players per room, expiry after 30 minutes with nobody connected or 4 hours with no activity.
+- Counter-offers are public: a new offer everyone sees, linked to the original.
+
+**How we work**
+
+- Pull request size. Default: one per milestone (alternative: smaller ones within a milestone).
+- Starting the next milestone before the previous pull request is merged. Default: yes, on a branch built on the unmerged one.
+- Packages: whether the pre-approved list in `CLAUDE.md` is right, and whether "multiple contributors" should be a rule for any other package.
 
 ## Human checks
 
