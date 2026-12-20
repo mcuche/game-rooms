@@ -1,0 +1,113 @@
+# Game rooms app — v1 plan
+
+Dec 20, 2026 · @Manu Cuche
+
+## Overview
+
+One app for in-person games: players join a shared virtual room on their phones, and the host picks the room type when creating it. v1 ships two room types on one shared room core:
+
+- **Buzzer room** for quizzes: the first fair press gets to answer, instead of everyone shouting.
+- **Trading room** for games like Catan: players post trade offers on a live board instead of announcing them out loud.
+
+The game itself stays on the table. The app only handles the parts that get chaotic when everyone talks at once.
+
+## Architecture
+
+An Angular PWA talks to a .NET server over SignalR, and each room type is a module behind one IRoomType interface.
+
+```
+Angular PWA (client)
+  Room shell (join, players) | Buzzer UI* | Trading board UI*
+        |
+        |  SignalR over WebSocket
+        v
+.NET server (clean architecture)
+  Presentation    RoomHub (SignalR)
+  Infrastructure  In-memory room store, Server clock
+  Application     RoomService, BuzzerModule*, TradingModule*
+  Domain          Room, Player, BuzzerRound, Offer
+
+* = room-type module; modules implement IRoomType and the core never references them.
+Each layer depends only on layers below it; Domain depends on nothing.
+```
+
+Adding a third room type later means a new UI component and a new module, with no change to the room core.
+
+## Room core
+
+The core handles everything both room types share, so a new room type never touches it.
+
+- **Create a room:** the host picks a room type and gets a short join code plus a QR code.
+- **Join:** players open a link (PWA, no install, no account), enter the code and a display name.
+- **Presence:** a live player list; players who disconnect are shown as away and rejoin with the same identity on reconnect.
+- **Host role:** the room creator is the host and gets host-only controls from the active room type.
+- **Lifetime:** rooms live in memory and expire after a period of inactivity; no persistence in v1.
+
+Open question: what happens if the host disconnects for good (hand over to the next player, or close the room)?
+
+## Buzzer room
+
+The earliest press wins, measured on a synced clock so slower Wi-Fi doesn’t decide the race.
+
+**Question cycle**
+
+1. The host unlocks the buzzers.
+2. Players press; each press carries the phone’s synced timestamp.
+3. The server waits a short collection window (about 150 ms) after the first press arrives, then picks the earliest timestamp.
+4. Everyone sees who won; the winner’s phone vibrates and flashes.
+5. The host resets for the next question.
+
+**Clock sync**
+
+- On join, and every so often after, each client pings the server several times and records round-trip time and server time.
+- The client keeps the offset from the pings with the lowest round trip (NTP-style) and stamps presses with server-adjusted time.
+- The server rejects timestamps that are implausible (in the future, or earlier than the unlock).
+
+**Early-press lockout**
+
+- A press before the host unlocks locks that player out for the rest of the question.
+- The host can clear all lockouts at any time; reset also clears them.
+
+**Host controls:** unlock, reset, clear lockouts.
+
+## Trading room
+
+A live offer board for open trading; what players own stays secret, and the real cards change hands on the table.
+
+**Resources**
+
+- The host picks a template on creation: Catan (wood, brick, wool, grain, ore) or a custom list for any game.
+
+**Offers**
+
+- Any player posts an offer: give X, want Y, in amounts per resource.
+- Every player sees the board update live.
+- Other players can accept or send a counter-offer.
+- If several players accept, the offer’s creator picks one; the trade happens on the table and the offer closes.
+
+**Cancelling**
+
+- The player who made an offer can cancel it.
+- The host can cancel any offer, to clear stale ones.
+
+**Offer states:** open → accepted (creator picks a partner) → done, or open → cancelled.
+
+No inventory tracking and no turn tracking: any player can trade with any other at any time.
+
+## Build order
+
+The core and the buzzer come first, because the buzzer tests the hardest part (real-time sync) on the smallest feature.
+
+1. **Room core:** create and join by code, player list, host role, reconnect, SignalR hub.
+2. **Buzzer room:** unlock, press, winner, reset; first with server arrival order.
+3. **Clock sync:** add the ping-based offset and the collection window; test with phones on different networks.
+4. **Lockout:** early-press lockout and the host’s clear button.
+5. **Play-test** at a real quiz night and fix what feels off.
+6. **Trading room:** resource templates, offer board, accept, counter, pick partner, cancel.
+7. **Play-test** with a game of Catan.
+
+## Later, not in v1
+
+- **Buzzer:** team mode, scorekeeping, a TV or cast view, a buzzer sound per player.
+- **Trading:** inventory tracking, turn tracking, private offers to one player, notifications.
+- **Core:** accounts, saved rooms, more room types.
