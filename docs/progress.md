@@ -40,7 +40,7 @@ Things only the owner can do or decide. Each says what unblocks it, and the defa
 
 - Pull request size. Default: one per milestone (alternative: smaller ones within a milestone).
 - Starting the next milestone before the previous pull request is merged. Default: yes, on a branch built on the unmerged one.
-- Packages: whether the pre-approved list in `CLAUDE.md` is right, and whether "multiple contributors" should be a rule for any other package.
+- Packages: whether the pre-approved list in `CLAUDE.md` is right, and the rules for any other package.
 
 ## Human checks
 
