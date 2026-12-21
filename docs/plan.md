@@ -52,7 +52,8 @@ The core handles everything both room types share, so a new room type never touc
 - **Lifetime:** rooms expire after a period of inactivity. With no server to delete them, the app treats an expired room as closed, its code can be reused, and a host's old rooms are deleted when they create a new one.
 - **Access:** security rules require sign-in, don't allow listing rooms, and limit host-only actions to the host.
 
-Open question: what happens if the host disconnects for good (hand over to the next player, or close the room)?
+- **Host away:** the room stays open and the host gets their role back when they return in the same browser. Once they have been away for 30 seconds, any connected player can tap **Become host** and confirm. The first one to do so takes over, and the old host rejoins as a normal player. There is no in-app vote, because players can agree out loud.
+- **Host drops during a buzzer question:** no winner is picked until there is a host again. The host then resets, and the question is replayed.
 
 ## Buzzer room
 
@@ -108,7 +109,7 @@ No inventory tracking and no turn tracking: any player can trade with any other 
 
 The core and the buzzer come first, because the buzzer tests the hardest part (real-time sync) on the smallest feature.
 
-1. **Room core:** Firebase setup, security rules, deployment to GitHub Pages, create and join by code, player list, host role, reconnect.
+1. **Room core:** Firebase setup, security rules, deployment to GitHub Pages, create and join by code, player list, host role, reconnect, taking over from an absent host.
 2. **Buzzer room:** unlock, press, winner, reset; first with server arrival order.
 3. **Clock sync:** use Firebase's clock offset and add the collection window; test with phones on different networks.
 4. **Lockout:** early-press lockout and the host’s clear button.
