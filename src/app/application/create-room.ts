@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { parseDisplayName } from '../domain/player';
 import { generateRoomCode } from '../domain/room-code';
 import { Auth } from './auth';
+import { whenOnline } from './connection';
 import { DeviceStore } from './device-store';
 import { RoomStore } from './room-store';
 
@@ -19,12 +20,16 @@ export class CreateRoom {
     if (!hostName) {
       throw new Error('Invalid display name');
     }
+    return whenOnline(this.store.online(), () => this.create(type, hostName));
+  }
+
+  private async create(type: string, hostName: string): Promise<string> {
     const hostId = await this.auth.playerId();
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       const code = generateRoomCode(Math.random);
       if (await this.store.create({ code, type, hostId, hostName })) {
-        this.deletePreviousRoom();
+        this.deletePreviousRoom(code);
         this.device.set('displayName', hostName);
         this.device.set('hostedRoom', code);
         return code;
@@ -33,9 +38,10 @@ export class CreateRoom {
     throw new Error('No free room code found');
   }
 
-  private deletePreviousRoom(): void {
+  private deletePreviousRoom(newCode: string): void {
     const previous = this.device.get('hostedRoom');
-    if (previous) {
+    // An expired room's code can be reused, so the new room may have the same one.
+    if (previous && previous !== newCode) {
       // Refused if someone else has become the host since. The room is theirs then.
       this.store.delete(previous).catch(() => undefined);
     }

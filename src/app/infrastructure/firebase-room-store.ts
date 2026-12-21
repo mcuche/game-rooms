@@ -21,7 +21,8 @@ import { FIREBASE } from './firebase-app';
 interface PlayerRecord {
   readonly name: string;
   readonly joinedAt: number;
-  readonly awaySince?: number;
+  /** When the last connection closed. Only means something while there are no connections. */
+  readonly awaySince: number;
   /** One key per open connection, so a second tab or a stale connection can't mark the player away. */
   readonly connections?: Readonly<Record<string, true>>;
 }
@@ -83,7 +84,11 @@ export class FirebaseRoomStore extends RoomStore {
   connect(code: string, playerId: string): () => void {
     const room = this.room(code);
     const player = child(room, `players/${playerId}`);
-    let connection: string | null = null;
+    // Every key this tab has used. If the connection drops at the wrong moment, the SDK can store an
+    // older key after its clean-up has already run, so each update clears all the older ones too.
+    const used: string[] = [];
+    const clearUsed = (prefix: string) =>
+      Object.fromEntries(used.map((key) => [`${prefix}connections/${key}`, null]));
     // These writes are refused once the room is gone, which needs no handling here.
     const ignore = () => undefined;
 
@@ -91,25 +96,24 @@ export class FirebaseRoomStore extends RoomStore {
       if (!snapshot.val()) {
         return;
       }
-      connection = push(child(player, 'connections')).key;
+      const older = clearUsed(`players/${playerId}/`);
+      const connection = push(child(player, 'connections')).key!;
+      used.push(connection);
       onDisconnect(player)
-        .update({ [`connections/${connection}`]: null, awaySince: serverTimestamp() })
+        .update({ ...clearUsed(''), awaySince: serverTimestamp() })
         .catch(ignore);
       update(room, {
+        ...older,
         lastActiveAt: serverTimestamp(),
         [`players/${playerId}/connections/${connection}`]: true,
-        [`players/${playerId}/awaySince`]: null,
       }).catch(ignore);
     });
 
     return () => {
       stop();
-      if (connection) {
+      if (used.length > 0) {
         onDisconnect(player).cancel().catch(ignore);
-        update(player, {
-          [`connections/${connection}`]: null,
-          awaySince: serverTimestamp(),
-        }).catch(ignore);
+        update(player, { ...clearUsed(''), awaySince: serverTimestamp() }).catch(ignore);
       }
     };
   }
@@ -124,9 +128,17 @@ export class FirebaseRoomStore extends RoomStore {
         { applyLocally: false },
       );
       return result.committed;
-    } catch {
-      return false; // Refused by the security rules: the host is back.
+    } catch (error) {
+      // Transactions reject with the bare server status, without the code other calls have.
+      if (error instanceof Error && error.message === 'permission_denied') {
+        return false;
+      }
+      throw error;
     }
+  }
+
+  async refreshActivity(code: string): Promise<void> {
+    await update(this.room(code), { lastActiveAt: serverTimestamp() });
   }
 
   async delete(code: string): Promise<void> {
@@ -155,7 +167,7 @@ function toRoom(code: string, record: RoomRecord | null): Room | null {
       id,
       name: player.name,
       joinedAt: player.joinedAt,
-      awaySince: player.connections ? null : (player.awaySince ?? record.createdAt),
+      awaySince: player.connections ? null : player.awaySince,
     }))
     .sort((a, b) => a.joinedAt - b.joinedAt);
   return {

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { canClaimHost, Room } from '../domain/room';
 import { Clock } from './clock';
+import { whenOnline } from './connection';
 import { RoomStore } from './room-store';
 
 @Injectable({ providedIn: 'root' })
@@ -12,7 +13,9 @@ export class ClaimHost {
   async execute(room: Room, playerId: string): Promise<boolean> {
     return (
       canClaimHost(room, playerId, this.clock.now()) &&
-      (await this.store.claimHost(room.code, playerId, room.hostId))
+      (await whenOnline(this.store.online(), () =>
+        this.store.claimHost(room.code, playerId, room.hostId),
+      ))
     );
   }
 }

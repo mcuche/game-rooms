@@ -1,7 +1,3 @@
-@if (!online()) {
-  <p class="banner" role="status">You’re offline. Reconnecting…</p>
-}
-
 @switch (state().status) {
   @case ('loading') {
     <p role="status">Opening room…</p>

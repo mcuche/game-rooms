@@ -14,7 +14,10 @@ describe('room use cases', () => {
     TestBed.configureTestingModule({ providers: fakes.providers });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   async function createRoomAsHost(): Promise<string> {
     fakes.auth.id = 'host';
@@ -53,6 +56,37 @@ describe('room use cases', () => {
       expect([...fakes.store.rooms.value.keys()]).toEqual([second]);
       expect(first).not.toBe(second);
     });
+  });
+
+  it('keeps the new room when it reuses the code of the previous, expired one', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    await createRoomAsHost();
+    fakes.clock.time += ROOM_EXPIRY_MS + 1;
+    const code = await createRoomAsHost();
+    expect(await fakes.store.get(code)).not.toBeNull();
+  });
+
+  it('gives up creating, joining and taking over when there is no connection', async () => {
+    const code = await createRoomAsHost();
+    await TestBed.inject(JoinRoom).execute(code, 'Ana');
+    fakes.store.connect(code, 'me');
+    fakes.clock.time += HOST_AWAY_LIMIT_MS;
+    const room = (await fakes.store.get(code))!;
+    vi.useFakeTimers();
+    fakes.store.isOnline.next(false);
+
+    const attempts = Promise.allSettled([
+      TestBed.inject(CreateRoom).execute('buzzer', 'Ana'),
+      TestBed.inject(JoinRoom).execute(code, 'Ana'),
+      TestBed.inject(ClaimHost).execute(room, 'me'),
+    ]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    vi.useRealTimers();
+    expect((await attempts).map((attempt) => attempt.status)).toEqual(Array(3).fill('rejected'));
+
+    fakes.store.isOnline.next(true);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect([...fakes.store.rooms.value.keys()]).toEqual([code]);
   });
 
   describe('JoinRoom', () => {
@@ -95,6 +129,25 @@ describe('room use cases', () => {
       expect(await awaySince()).toBeNull();
       subscription.unsubscribe();
       expect(await awaySince()).toBe(fakes.clock.time);
+    });
+
+    it('keeps the room active for as long as someone is watching', async () => {
+      const code = await createRoomAsHost();
+      await TestBed.inject(JoinRoom).execute(code, 'Ana');
+      vi.useFakeTimers();
+      const subscription = TestBed.inject(WatchRoom).execute(code).subscribe();
+      await vi.advanceTimersByTimeAsync(0);
+      const lastActiveAt = async () => (await fakes.store.get(code))?.lastActiveAt;
+
+      fakes.clock.time += ROOM_EXPIRY_MS / 2;
+      await vi.advanceTimersByTimeAsync(ROOM_EXPIRY_MS / 2);
+      expect(await lastActiveAt()).toBe(fakes.clock.time);
+
+      subscription.unsubscribe();
+      const stopped = fakes.clock.time;
+      fakes.clock.time += ROOM_EXPIRY_MS / 2;
+      await vi.advanceTimersByTimeAsync(ROOM_EXPIRY_MS / 2);
+      expect(await lastActiveAt()).toBe(stopped);
     });
 
     it('reports rooms the player has not joined, and closed rooms', async () => {

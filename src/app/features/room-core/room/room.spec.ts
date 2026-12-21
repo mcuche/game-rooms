@@ -67,6 +67,28 @@ describe('RoomPage', () => {
     expect((await fakes.store.get('ABCD'))?.hostId).toBe('me');
   });
 
+  it('does not claim the host is back when taking over fails for another reason', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await fakes.store.addPlayer('ABCD', 'me', 'Ana');
+    fakes.store.updatePlayer('ABCD', 'host', { awaySince: fakes.clock.time });
+    fakes.clock.time += HOST_AWAY_LIMIT_MS;
+    const claim = vi.spyOn(fakes.store, 'claimHost');
+    open();
+
+    for (const failure of [
+      () => claim.mockResolvedValueOnce(false),
+      () => claim.mockRejectedValueOnce(new Error('disconnected')),
+    ]) {
+      failure();
+      await vi.waitFor(() => expect(button('Become host')).toBeDefined(), 3000);
+      button('Become host')!.click();
+      await vi.waitFor(() => expect(button('Yes, become host')).toBeDefined());
+      button('Yes, become host')!.click();
+      await vi.waitFor(() => expect(text()).toContain('You couldn’t take over. Try again.'));
+      expect(text()).not.toContain('The host is back');
+    }
+  });
+
   it('says when the room closes', async () => {
     await fakes.store.addPlayer('ABCD', 'me', 'Ana');
     open();

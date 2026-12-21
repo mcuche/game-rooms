@@ -19,6 +19,8 @@ export abstract class RoomStore {
   abstract connect(code: string, playerId: string): () => void;
   /** Returns false if someone else took over first or the host is no longer away. */
   abstract claimHost(code: string, playerId: string, currentHostId: string): Promise<boolean>;
+  /** Stops the room from expiring while it is in use. */
+  abstract refreshActivity(code: string): Promise<void>;
   abstract delete(code: string): Promise<void>;
   abstract online(): Observable<boolean>;
 }

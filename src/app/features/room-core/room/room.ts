@@ -2,10 +2,9 @@ import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, resource, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, debounce, interval, map, Observable, of, switchMap, timer } from 'rxjs';
+import { catchError, interval, map, Observable, of, switchMap } from 'rxjs';
 import { ClaimHost } from '../../../application/claim-host';
 import { Clock } from '../../../application/clock';
-import { RoomStore } from '../../../application/room-store';
 import { ROOM_TYPES } from '../../../application/room-type';
 import { RoomState, WatchRoom } from '../../../application/watch-room';
 import { canClaimHost, findPlayer, isHostAway } from '../../../domain/room';
@@ -13,8 +12,6 @@ import { parseRoomCode } from '../../../domain/room-code';
 import { Invite } from './invite';
 
 type PageState = RoomState | { readonly status: 'loading' | 'failed' };
-
-const OFFLINE_NOTICE_DELAY_MS = 2000;
 
 @Component({
   selector: 'app-room',
@@ -43,13 +40,6 @@ export class RoomPage {
       }),
     ),
     { initialValue: { status: 'loading' } },
-  );
-
-  protected readonly online = toSignal(
-    inject(RoomStore)
-      .online()
-      .pipe(debounce((online) => timer(online ? 0 : OFFLINE_NOTICE_DELAY_MS))),
-    { initialValue: true },
   );
 
   private readonly now = toSignal(interval(1000).pipe(map(() => this.clock.now())), {
@@ -113,12 +103,25 @@ export class RoomPage {
 
   protected async becomeHost(): Promise<void> {
     const open = this.open();
+    if (!open) {
+      return;
+    }
     this.confirming.set(false);
-    if (open && !(await this.claimHost.execute(open.room, open.playerId))) {
-      // If another player got there first, the room update says who.
-      if (this.open()?.room.hostId === open.room.hostId) {
-        this.notice.set('The host is back, so nothing changed.');
+    this.notice.set('');
+    try {
+      if (await this.claimHost.execute(open.room, open.playerId)) {
+        return;
       }
+    } catch (error) {
+      console.error(error);
+    }
+    // If another player got there first, the room update says who.
+    if (this.open()?.room.hostId === open.room.hostId) {
+      this.notice.set(
+        this.hostAway()
+          ? 'You couldn’t take over. Try again.'
+          : 'The host is back, so nothing changed.',
+      );
     }
   }
 }

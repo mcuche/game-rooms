@@ -27,13 +27,14 @@
           "$uid": {
             // Players write only their own entry.
             ".write": "auth != null && auth.uid === $uid && newData.exists() && root.child('rooms').child($code).child('lastActiveAt').val() >= now - 43200000",
-            ".validate": "newData.hasChildren(['name', 'joinedAt']) && (newData.hasChild('awaySince') || newData.hasChild('connections'))",
+            ".validate": "newData.hasChildren(['name', 'joinedAt', 'awaySince'])",
             "name": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
             },
             "joinedAt": {
               ".validate": "newData.val() === now || newData.val() === data.val()"
             },
+            // The last time the player went away. They are connected if "connections" exists.
             "awaySince": {
               ".validate": "newData.val() === now || newData.val() === data.val()"
             },

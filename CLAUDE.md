@@ -41,6 +41,6 @@ database.rules.json  # Realtime Database security rules
 
 - Build one milestone at a time, in the order given in `docs/plan.md`.
 - Before writing features for a new milestone, show the plan and the files you'll create, and wait for my go-ahead.
-- Keep changes small and focused, and make sure `npm test`, `npm run test:rules` and `npm run build` pass before you call a milestone done.
+- Keep changes small and focused, and make sure `npm test`, `npm run test:firebase` and `npm run build` pass before you call a milestone done.
 - Ask before adding a new npm package. `firebase` is already approved.
 - Don't build features from the "Later, not in v1" list unless I ask.

@@ -1,7 +1,9 @@
 import { Player } from './player';
 
-// Both limits are also enforced in database.rules.json. Change them together.
+// The expiry and away limits are also enforced in database.rules.json. Change them together.
 export const ROOM_EXPIRY_MS = 12 * 60 * 60 * 1000;
+/** How often a connected player's app marks the room as still in use. */
+export const ACTIVITY_REFRESH_MS = 60 * 60 * 1000;
 export const HOST_AWAY_LIMIT_MS = 30 * 1000;
 
 export interface Room {

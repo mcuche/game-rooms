@@ -1,9 +1,28 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterOutlet } from '@angular/router';
+import { debounce, timer } from 'rxjs';
+import { RoomStore } from './application/room-store';
+
+const OFFLINE_NOTICE_DELAY_MS = 2000;
 
 @Component({
   imports: [RouterOutlet],
   selector: 'app-root',
-  template: '<main><router-outlet /></main>',
+  template: `
+    <main>
+      @if (!online()) {
+        <p class="banner" role="status">You’re offline. Reconnecting…</p>
+      }
+      <router-outlet />
+    </main>
+  `,
 })
-export class App {}
+export class App {
+  protected readonly online = toSignal(
+    inject(RoomStore)
+      .online()
+      .pipe(debounce((online) => timer(online ? 0 : OFFLINE_NOTICE_DELAY_MS))),
+    { initialValue: true },
+  );
+}

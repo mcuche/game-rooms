@@ -1,6 +1,17 @@
 import { inject, Injectable } from '@angular/core';
-import { finalize, from, map, Observable, switchMap, tap } from 'rxjs';
-import { findPlayer, isExpired, Room } from '../domain/room';
+import {
+  finalize,
+  from,
+  interval,
+  map,
+  Observable,
+  observeOn,
+  queueScheduler,
+  Subscription,
+  switchMap,
+  tap,
+} from 'rxjs';
+import { ACTIVITY_REFRESH_MS, findPlayer, isExpired, Room } from '../domain/room';
 import { Auth } from './auth';
 import { Clock } from './clock';
 import { RoomStore } from './room-store';
@@ -19,18 +30,25 @@ export class WatchRoom {
   execute(code: string): Observable<RoomState> {
     return from(this.auth.playerId()).pipe(
       switchMap((playerId) => {
-        let connected = false;
         let disconnect: (() => void) | undefined;
+        let refresh: Subscription | undefined;
         return this.store.watch(code).pipe(
+          // Connecting changes the room straight away. Finish this update before handling that one.
+          observeOn(queueScheduler),
           map((room) => this.toState(room, playerId)),
           tap((state) => {
-            if (state.status === 'open' && !connected) {
-              // Set first: connecting changes the room, which can run this again straight away.
-              connected = true;
+            if (state.status === 'open' && !disconnect) {
               disconnect = this.store.connect(code, playerId);
+              refresh = interval(ACTIVITY_REFRESH_MS).subscribe(() => {
+                // Refused once the room is gone, which the watch above already reports.
+                this.store.refreshActivity(code).catch(() => undefined);
+              });
             }
           }),
-          finalize(() => disconnect?.()),
+          finalize(() => {
+            refresh?.unsubscribe();
+            disconnect?.();
+          }),
         );
       }),
     );

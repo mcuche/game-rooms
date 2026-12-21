@@ -37,7 +37,7 @@ const newRoom = (hostId: string) => ({
 /** Stores a room directly, without the rules. */
 async function seed({ hostAwayMs = 0, idleMs = 0, hostConnected = false } = {}): Promise<void> {
   const now = Date.now();
-  const connected = { connections: { c1: true } };
+  const connected = { awaySince: now - HOUR, connections: { c1: true } };
   await env.withSecurityRulesDisabled(async (context) => {
     await set(ref(context.database(), ROOM), {
       type: 'buzzer',
@@ -124,7 +124,7 @@ describe('players', () => {
   it('can connect and disconnect', async () => {
     await seed();
     const player = ref(as('sleeper'), `${ROOM}/players/sleeper`);
-    await assertSucceeds(update(player, { 'connections/c2': true, awaySince: null }));
+    await assertSucceeds(update(player, { 'connections/c2': true }));
     await assertSucceeds(update(player, { 'connections/c2': null, awaySince: serverTimestamp() }));
   });
 

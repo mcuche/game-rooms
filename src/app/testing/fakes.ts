@@ -1,5 +1,5 @@
 import { Provider } from '@angular/core';
-import { BehaviorSubject, map, Observable, of } from 'rxjs';
+import { BehaviorSubject, filter, firstValueFrom, map, Observable } from 'rxjs';
 import { Auth } from '../application/auth';
 import { Clock } from '../application/clock';
 import { DeviceStore } from '../application/device-store';
@@ -34,11 +34,14 @@ export class FakeDeviceStore extends DeviceStore {
 export class InMemoryRoomStore extends RoomStore {
   readonly rooms = new BehaviorSubject<ReadonlyMap<string, Room>>(new Map());
 
+  readonly isOnline = new BehaviorSubject(true);
+
   constructor(private readonly clock: Clock) {
     super();
   }
 
   async create({ code, type, hostId, hostName }: NewRoom): Promise<boolean> {
+    await this.connection();
     const now = this.clock.now();
     const existing = this.rooms.value.get(code);
     if (existing && !isExpired(existing, now)) {
@@ -58,6 +61,7 @@ export class InMemoryRoomStore extends RoomStore {
   }
 
   async addPlayer(code: string, playerId: string, name: string): Promise<void> {
+    await this.connection();
     const now = this.clock.now();
     const room = this.require(code);
     const existing = room.players.find((player) => player.id === playerId);
@@ -77,12 +81,17 @@ export class InMemoryRoomStore extends RoomStore {
   }
 
   async claimHost(code: string, playerId: string, currentHostId: string): Promise<boolean> {
+    await this.connection();
     const room = this.require(code);
     if (room.hostId !== currentHostId || !canClaimHost(room, playerId, this.clock.now())) {
       return false;
     }
     this.put({ ...room, hostId: playerId });
     return true;
+  }
+
+  async refreshActivity(code: string): Promise<void> {
+    this.put({ ...this.require(code), lastActiveAt: this.clock.now() });
   }
 
   async delete(code: string): Promise<void> {
@@ -92,7 +101,7 @@ export class InMemoryRoomStore extends RoomStore {
   }
 
   online(): Observable<boolean> {
-    return of(true);
+    return this.isOnline;
   }
 
   put(room: Room): void {
@@ -105,6 +114,11 @@ export class InMemoryRoomStore extends RoomStore {
       const players = room.players.map((p) => (p.id === playerId ? { ...p, ...change } : p));
       this.put({ ...room, players });
     }
+  }
+
+  /** Like Firebase, writes wait for a connection instead of failing. */
+  private async connection(): Promise<void> {
+    await firstValueFrom(this.isOnline.pipe(filter(Boolean)));
   }
 
   private require(code: string): Room {

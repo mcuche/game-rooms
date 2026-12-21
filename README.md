@@ -18,7 +18,7 @@ Local development uses the emulators only and never touches the live database.
 
 ```bash
 npm test             # unit and component tests
-npm run test:rules   # database security rules
+npm run test:firebase   # security rules and room store, against the emulator
 npm run build
 ```
 
