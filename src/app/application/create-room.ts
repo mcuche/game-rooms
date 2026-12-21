@@ -20,15 +20,21 @@ export class CreateRoom {
     if (!hostName) {
       throw new Error('Invalid display name');
     }
-    return whenOnline(this.store.online(), () => this.create(type, hostName));
+    return whenOnline(this.store.online(), (signal) => this.create(type, hostName, signal));
   }
 
-  private async create(type: string, hostName: string): Promise<string> {
+  private async create(type: string, hostName: string, signal: AbortSignal): Promise<string> {
     const hostId = await this.auth.playerId();
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+      signal.throwIfAborted();
       const code = generateRoomCode(Math.random);
       if (await this.store.create({ code, type, hostId, hostName })) {
+        if (signal.aborted) {
+          // The host was told this failed and may be back in their previous room, so undo it.
+          await this.store.delete(code);
+          signal.throwIfAborted();
+        }
         this.deletePreviousRoom(code);
         this.device.set('displayName', hostName);
         this.device.set('hostedRoom', code);

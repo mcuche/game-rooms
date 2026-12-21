@@ -89,6 +89,30 @@ describe('room use cases', () => {
     expect([...fakes.store.rooms.value.keys()]).toEqual([code]);
   });
 
+  it.each(['sign-in', 'create'])(
+    'leaves the previous room alone when a slow %s finishes after the time limit',
+    async (slowStep) => {
+      const previous = await createRoomAsHost();
+      fakes.auth.id = 'host';
+      vi.useFakeTimers();
+      const delay = () => new Promise((resolve) => setTimeout(resolve, 12_000));
+      if (slowStep === 'sign-in') {
+        vi.spyOn(fakes.auth, 'playerId').mockImplementation(() => delay().then(() => 'host'));
+      } else {
+        const create = fakes.store.create.bind(fakes.store);
+        vi.spyOn(fakes.store, 'create').mockImplementation((room) =>
+          delay().then(() => create(room)),
+        );
+      }
+
+      const attempt = Promise.allSettled([TestBed.inject(CreateRoom).execute('buzzer', 'Hana')]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect((await attempt)[0].status).toBe('rejected');
+      expect([...fakes.store.rooms.value.keys()]).toEqual([previous]);
+      expect(fakes.device.get('hostedRoom')).toBe(previous);
+    },
+  );
+
   describe('JoinRoom', () => {
     it('adds the player and accepts a lowercase code', async () => {
       const code = await createRoomAsHost();
