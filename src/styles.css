@@ -237,3 +237,43 @@ legend {
   overflow-wrap: anywhere;
   color: var(--muted);
 }
+
+app-buzzer-view {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.buzzer-status {
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.buzzer {
+  width: min(100%, 18rem);
+  margin: 0 auto;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  font-size: 2.5rem;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.buzzer.won {
+  opacity: 1;
+  animation: buzzer-flash 0.5s 4;
+}
+
+@keyframes buzzer-flash {
+  50% {
+    background: var(--surface);
+    color: var(--accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .buzzer.won {
+    animation: none;
+  }
+}

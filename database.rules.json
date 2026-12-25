@@ -48,6 +48,43 @@
             }
           }
         },
+        // The buzzer room's current question. It is missing while the buzzers are locked.
+        "buzzer": {
+          // The host unlocks by starting a round, and resets by deleting it.
+          ".write": "auth != null && data.parent().child('hostId').val() === auth.uid && (!newData.exists() || (!data.exists() && data.parent().child('type').val() === 'buzzer' && data.parent().child('lastActiveAt').val() >= now - 43200000 && newData.child('unlockedAt').val() === now && newData.child('openedBy').val() === auth.uid && !newData.child('presses').exists() && !newData.child('winnerId').exists()))",
+          ".validate": "newData.hasChildren(['unlockedAt', 'openedBy'])",
+          "unlockedAt": {
+            ".validate": "newData.val() === now || newData.val() === data.val()"
+          },
+          "openedBy": {
+            ".validate": "newData.isString()"
+          },
+          "winnerId": {
+            // Saved once, by the host who unlocked, for a player who pressed.
+            ".write": "auth != null && !data.exists() && newData.exists() && data.parent().parent().child('hostId').val() === auth.uid && data.parent().child('openedBy').val() === auth.uid",
+            ".validate": "newData.isString() && newData.parent().child('presses').child(newData.val()).exists()"
+          },
+          "presses": {
+            "$uid": {
+              // Players press once, for themselves, until there is a winner or the host changes.
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('rooms').child($code).child('players').child(auth.uid).exists() && root.child('rooms').child($code).child('hostId').val() !== auth.uid && root.child('rooms').child($code).child('buzzer').child('openedBy').val() === root.child('rooms').child($code).child('hostId').val() && !root.child('rooms').child($code).child('buzzer').child('winnerId').exists()",
+              ".validate": "newData.hasChildren(['unlockedAt', 'pressedAt'])",
+              // Must match the round, so a delayed press can't count for a later question.
+              "unlockedAt": {
+                ".validate": "newData.val() === newData.parent().parent().parent().child('unlockedAt').val()"
+              },
+              "pressedAt": {
+                ".validate": "newData.val() === now || newData.val() === data.val()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "$other": {
           ".validate": false
         }

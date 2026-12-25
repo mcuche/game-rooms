@@ -1,13 +1,107 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, EMPTY, switchMap } from 'rxjs';
+import { BuzzerActions } from '../../application/buzzer/buzzer-actions';
+import { WatchBuzzer } from '../../application/buzzer/watch-buzzer';
 import { RoomTypeView } from '../../application/room-type';
-import { Room } from '../../domain/room';
+import { buzzerPhase, canPress, hasPressed } from '../../domain/buzzer-round';
+import { findPlayer, Room } from '../../domain/room';
 
-/** Placeholder until milestone 2. */
 @Component({
   selector: 'app-buzzer-view',
-  template: '<p class="placeholder">The buzzer isn’t built yet.</p>',
+  templateUrl: './buzzer-view.html',
 })
 export class BuzzerView implements RoomTypeView {
+  private readonly actions = inject(BuzzerActions);
+  private readonly watchBuzzer = inject(WatchBuzzer);
+
   readonly room = input.required<Room>();
   readonly playerId = input.required<string>();
+
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected readonly failed = signal(false);
+
+  private readonly code = computed(() => this.room().code);
+  /** Undefined while loading, null while the buzzers are locked. */
+  protected readonly round = toSignal(
+    toObservable(this.code).pipe(
+      switchMap((code) => this.watchBuzzer.execute(code, this.playerId())),
+      catchError((error: unknown) => {
+        console.error(error);
+        this.failed.set(true);
+        return EMPTY;
+      }),
+    ),
+  );
+
+  protected readonly isHost = computed(() => this.playerId() === this.room().hostId);
+  protected readonly phase = computed(() => buzzerPhase(this.round() ?? null, this.room().hostId));
+  private readonly pressed = computed(() => hasPressed(this.round() ?? null, this.playerId()));
+  protected readonly canPress = computed(() =>
+    canPress(this.round() ?? null, this.playerId(), this.room().hostId),
+  );
+  protected readonly won = computed(() => this.round()?.winnerId === this.playerId());
+
+  protected readonly status = computed(() => {
+    const isHost = this.isHost();
+    switch (this.phase()) {
+      case 'locked':
+        return isHost ? 'The buzzers are locked.' : 'Wait for the host to unlock.';
+      case 'open':
+        return isHost ? 'The buzzers are open.' : 'Go!';
+      case 'interrupted':
+        return isHost
+          ? 'The host changed during this question. Reset, then replay it.'
+          : 'The host changed. This question will be replayed.';
+      case 'won': {
+        const winner = findPlayer(this.room(), this.round()?.winnerId ?? '')?.name;
+        return this.won() ? 'You were first!' : `${winner} was first.`;
+      }
+    }
+  });
+  protected readonly buzzerLabel = computed(() => {
+    if (this.won()) {
+      return 'Answer!';
+    }
+    return this.phase() === 'open' ? (this.pressed() ? 'Pressed' : 'Buzz!') : 'Locked';
+  });
+
+  constructor() {
+    effect(() => {
+      if (this.won()) {
+        // Safari on iPhone doesn't support vibration. The buzzer flashes everywhere.
+        navigator.vibrate?.([200, 100, 200]);
+      }
+    });
+  }
+
+  protected unlock(): Promise<void> {
+    return this.run(() => this.actions.unlock(this.room(), this.playerId()));
+  }
+
+  protected press(): Promise<void> {
+    return this.run(() => this.actions.press(this.room(), this.round() ?? null, this.playerId()));
+  }
+
+  protected reset(): Promise<void> {
+    return this.run(() => this.actions.reset(this.room(), this.playerId()));
+  }
+
+  private async run(action: () => Promise<void>): Promise<void> {
+    // A tap sends both pointerdown and click.
+    if (this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await action();
+    } catch (error) {
+      console.error(error);
+      this.error.set('That didn’t go through. Check your connection and try again.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
 }

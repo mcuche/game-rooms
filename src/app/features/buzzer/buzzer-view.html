@@ -1,0 +1,28 @@
+@if (failed()) {
+  <p>The buzzer couldn’t be loaded. Reload the page to try again.</p>
+} @else if (round() === undefined) {
+  <p class="placeholder">Loading the buzzer…</p>
+} @else {
+  <p class="buzzer-status" role="status">{{ status() }}</p>
+
+  @if (isHost()) {
+    @if (phase() === 'locked') {
+      <button type="button" [disabled]="busy()" (click)="unlock()">Unlock buzzers</button>
+    } @else {
+      <button type="button" [disabled]="busy()" (click)="reset()">Reset</button>
+    }
+  } @else {
+    <!-- Pressing counts when the finger goes down. The click is for keyboards and screen readers. -->
+    <button
+      type="button"
+      class="buzzer"
+      [class.won]="won()"
+      [disabled]="!canPress()"
+      (pointerdown)="press()"
+      (click)="press()"
+    >
+      {{ buzzerLabel() }}
+    </button>
+  }
+  <p class="error" role="alert">{{ error() }}</p>
+}
