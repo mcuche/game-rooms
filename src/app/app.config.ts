@@ -3,6 +3,7 @@ import { provideRouter, withComponentInputBinding, withHashLocation } from '@ang
 import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
 import { Auth } from './application/auth';
+import { BuzzerStore } from './application/buzzer/buzzer-store';
 import { Clock } from './application/clock';
 import { DeviceStore } from './application/device-store';
 import { RoomStore } from './application/room-store';
@@ -10,6 +11,7 @@ import { ROOM_TYPES } from './application/room-type';
 import { buzzerRoomType } from './features/buzzer/buzzer-room-type';
 import { tradingRoomType } from './features/trading/trading-room-type';
 import { FirebaseAuth } from './infrastructure/firebase-auth';
+import { FirebaseBuzzerStore } from './infrastructure/firebase-buzzer-store';
 import { FirebaseClock } from './infrastructure/firebase-clock';
 import { FirebaseRoomStore } from './infrastructure/firebase-room-store';
 import { LocalDeviceStore } from './infrastructure/local-device-store';
@@ -24,6 +26,7 @@ export const appConfig: ApplicationConfig = {
     { provide: Clock, useClass: FirebaseClock },
     { provide: DeviceStore, useClass: LocalDeviceStore },
     { provide: RoomStore, useClass: FirebaseRoomStore },
+    { provide: BuzzerStore, useClass: FirebaseBuzzerStore },
     { provide: ROOM_TYPES, useValue: [buzzerRoomType, tradingRoomType] },
   ],
 };

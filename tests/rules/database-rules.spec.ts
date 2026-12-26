@@ -165,3 +165,93 @@ describe('taking over as host', () => {
     await assertFails(claim('guest', 'sleeper'));
   });
 });
+
+describe('buzzer', () => {
+  const BUZZER = `${ROOM}/buzzer`;
+  const unlock = (uid: string, extra = {}) =>
+    set(ref(as(uid), BUZZER), { unlockedAt: serverTimestamp(), openedBy: uid, ...extra });
+  const press = (uid: string, unlockedAt: number, target = uid, pressedAt: unknown = null) =>
+    set(ref(as(uid), `${BUZZER}/presses/${target}`), {
+      unlockedAt,
+      pressedAt: pressedAt ?? serverTimestamp(),
+    });
+  const win = (uid: string, winnerId: string) => set(ref(as(uid), `${BUZZER}/winnerId`), winnerId);
+
+  /** Unlocks as the host and returns the round's time. */
+  async function openRound(): Promise<number> {
+    await assertSucceeds(unlock('host'));
+    return (await get(ref(as('host'), `${BUZZER}/unlockedAt`))).val();
+  }
+
+  it('lets only the host unlock and reset', async () => {
+    await seed();
+    await assertFails(unlock('guest'));
+    await openRound();
+    await assertFails(remove(ref(as('guest'), BUZZER)));
+    await assertSucceeds(remove(ref(as('host'), BUZZER)));
+  });
+
+  it('refuses to unlock with a head start, over a running round or in an expired room', async () => {
+    await seed();
+    await assertFails(unlock('host', { winnerId: 'guest' }));
+    await assertFails(unlock('host', { presses: { guest: { unlockedAt: 1, pressedAt: 1 } } }));
+    await assertFails(unlock('host', { unlockedAt: Date.now() - HOUR }));
+    await openRound();
+    await assertFails(unlock('host'));
+    await seed({ idleMs: 13 * HOUR });
+    await assertFails(unlock('host'));
+  });
+
+  it('is only for buzzer rooms', async () => {
+    await seed();
+    await env.withSecurityRulesDisabled(async (context) => {
+      await set(ref(context.database(), `${ROOM}/type`), 'trading');
+    });
+    await assertFails(unlock('host'));
+  });
+
+  it('lets each player press once, for themselves, at the server’s time', async () => {
+    await seed();
+    await assertFails(press('guest', 1));
+    const round = await openRound();
+    await assertFails(press('guest', round, 'sleeper'));
+    await assertFails(press('guest', round, 'guest', round));
+    await assertFails(press('stranger', round));
+    await assertFails(press('host', round));
+    await assertSucceeds(press('guest', round));
+    await assertFails(press('guest', round));
+    await assertFails(remove(ref(as('guest'), `${BUZZER}/presses/guest`)));
+  });
+
+  it('refuses a press for an earlier question', async () => {
+    await seed();
+    const round = await openRound();
+    await assertFails(press('guest', round - 1));
+  });
+
+  it('lets only the host save one winner, who must have pressed', async () => {
+    await seed();
+    const round = await openRound();
+    await assertFails(win('host', 'guest'));
+    await assertSucceeds(press('guest', round));
+    await assertFails(win('guest', 'guest'));
+    await assertFails(win('host', 'sleeper'));
+    await assertSucceeds(win('host', 'guest'));
+    await assertFails(press('sleeper', round));
+    await assertFails(win('host', 'guest'));
+  });
+
+  it('stops the round when the host changes, until the new host resets', async () => {
+    await seed();
+    const round = await openRound();
+    await assertSucceeds(press('guest', round));
+    await env.withSecurityRulesDisabled(async (context) => {
+      await set(ref(context.database(), `${ROOM}/hostId`), 'guest');
+    });
+    await assertFails(press('sleeper', round));
+    await assertFails(win('host', 'guest'));
+    await assertFails(win('guest', 'guest'));
+    await assertSucceeds(remove(ref(as('guest'), BUZZER)));
+    await assertSucceeds(unlock('guest'));
+  });
+});

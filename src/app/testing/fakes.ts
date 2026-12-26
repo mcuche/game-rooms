@@ -1,9 +1,11 @@
 import { Provider } from '@angular/core';
 import { BehaviorSubject, filter, firstValueFrom, map, Observable } from 'rxjs';
 import { Auth } from '../application/auth';
+import { BuzzerStore } from '../application/buzzer/buzzer-store';
 import { Clock } from '../application/clock';
 import { DeviceStore } from '../application/device-store';
 import { NewRoom, RoomStore } from '../application/room-store';
+import { BuzzerRound } from '../domain/buzzer-round';
 import { Player } from '../domain/player';
 import { canClaimHost, isExpired, Room } from '../domain/room';
 
@@ -130,16 +132,58 @@ export class InMemoryRoomStore extends RoomStore {
   }
 }
 
+/** Holds one round, whatever the room code. */
+export class InMemoryBuzzerStore extends BuzzerStore {
+  readonly round = new BehaviorSubject<BuzzerRound | null>(null);
+
+  constructor(private readonly clock: Clock) {
+    super();
+  }
+
+  watch(): Observable<BuzzerRound | null> {
+    return this.round;
+  }
+
+  async unlock(_code: string, hostId: string): Promise<void> {
+    this.round.next({
+      unlockedAt: this.clock.now(),
+      openedBy: hostId,
+      presses: [],
+      winnerId: null,
+    });
+  }
+
+  async press(_code: string, playerId: string, unlockedAt: number): Promise<boolean> {
+    const round = this.round.value;
+    if (!round || round.unlockedAt !== unlockedAt || round.winnerId !== null) {
+      return false;
+    }
+    const press = { playerId, pressedAt: this.clock.now() };
+    this.round.next({ ...round, presses: [...round.presses, press] });
+    return true;
+  }
+
+  async saveWinner(_code: string, winnerId: string): Promise<void> {
+    this.round.next({ ...this.round.value!, winnerId });
+  }
+
+  async reset(): Promise<void> {
+    this.round.next(null);
+  }
+}
+
 export function createFakes() {
   const clock = new FakeClock();
   const auth = new FakeAuth();
   const device = new FakeDeviceStore();
   const store = new InMemoryRoomStore(clock);
+  const buzzer = new InMemoryBuzzerStore(clock);
   const providers: Provider[] = [
     { provide: Clock, useValue: clock },
     { provide: Auth, useValue: auth },
     { provide: DeviceStore, useValue: device },
     { provide: RoomStore, useValue: store },
+    { provide: BuzzerStore, useValue: buzzer },
   ];
-  return { clock, auth, device, store, providers };
+  return { clock, auth, device, store, buzzer, providers };
 }
