@@ -13,25 +13,32 @@ The game itself stays on the table. The app only handles the parts that get chao
 
 ## Architecture
 
-An Angular PWA talks to a .NET server over SignalR, and each room type is a module behind one IRoomType interface.
+An Angular PWA on GitHub Pages talks directly to Firebase Realtime Database. There is no back-end of our own, and each room type is a module behind one RoomType interface.
 
 ```
-Angular PWA (client)
-  Room shell (join, players) | Buzzer UI* | Trading board UI*
-        |
-        |  SignalR over WebSocket
-        v
-.NET server (clean architecture)
-  Presentation    RoomHub (SignalR)
-  Infrastructure  In-memory room store, Server clock
-  Application     RoomService, BuzzerModule*, TradingModule*
+Angular PWA (GitHub Pages)
+  Features        Room shell (join, players), Buzzer UI*, Trading board UI*
+  Infrastructure  Firebase room store, Server-synced clock
+  Application     Room use cases, BuzzerModule*, TradingModule*
   Domain          Room, Player, BuzzerRound, Offer
+        |
+        |  Firebase SDK over WebSocket
+        v
+Firebase (free Spark plan)
+  Realtime Database (room state, security rules), Anonymous sign-in
 
-* = room-type module; modules implement IRoomType and the core never references them.
-Each layer depends only on layers below it; Domain depends on nothing.
+* = room-type module; modules implement RoomType and the core never references them.
+Features and Infrastructure depend on Application, which depends on Domain. Domain depends on nothing.
 ```
 
-Adding a third room type later means a new UI component and a new module, with no change to the room core.
+Adding a third room type later means a new UI component, a new module and its security rules, with no change to the room core.
+
+**What having no back-end means**
+
+- **Rules run on the phones.** Security rules limit who can write what, but a technical player could still fake a press time. That is acceptable among friends.
+- **The host's phone is the buzzer referee.** It picks the winner and writes the result, so all phones show the same one.
+- **The free plan has limits.** They cover all rooms together, including about 100 simultaneous connections. Check the current limits on Firebase's pricing page.
+- **GitHub Pages has no URL rewriting.** Direct links to a room need hash routing or a `404.html` fallback, and the build needs the right base path.
 
 ## Room core
 
@@ -39,11 +46,14 @@ The core handles everything both room types share, so a new room type never touc
 
 - **Create a room:** the host picks a room type and gets a short join code plus a QR code.
 - **Join:** players open a link (PWA, no install, no account), enter the code and a display name.
-- **Presence:** a live player list; players who disconnect are shown as away and rejoin with the same identity on reconnect.
+- **Identity:** each player gets an anonymous Firebase user ID, kept in their browser, so they rejoin as the same player.
+- **Presence:** a live player list; Firebase detects disconnects, and those players are shown as away until they reconnect.
 - **Host role:** the room creator is the host and gets host-only controls from the active room type.
-- **Lifetime:** rooms live in memory and expire after a period of inactivity; no persistence in v1.
+- **Lifetime:** rooms expire after 12 hours without anyone connected. With no server to delete them, the app treats an expired room as closed, its code can be reused, and a host's old rooms are deleted when they create a new one.
+- **Access:** security rules require sign-in, don't allow listing rooms, and limit host-only actions to the host.
 
-Open question: what happens if the host disconnects for good (hand over to the next player, or close the room)?
+- **Host away:** the room stays open and the host gets their role back when they return in the same browser. Once they have been away for 30 seconds, any connected player can tap **Become host** and confirm. The first one to do so takes over, and the old host rejoins as a normal player. There is no in-app vote, because players can agree out loud.
+- **Host drops during a buzzer question:** no winner is picked until there is a host again. The host then resets, and the question is replayed.
 
 ## Buzzer room
 
@@ -53,15 +63,16 @@ The earliest press wins, measured on a synced clock so slower Wi-Fi doesn’t de
 
 1. The host unlocks the buzzers.
 2. Players press; each press carries the phone’s synced timestamp.
-3. The server waits a short collection window (about 150 ms) after the first press arrives, then picks the earliest timestamp.
+3. The host's phone waits a short collection window (about 150 ms) after the first press arrives, then picks the earliest timestamp and saves the winner.
 4. Everyone sees who won; the winner’s phone vibrates and flashes.
 5. The host resets for the next question.
 
 **Clock sync**
 
-- On join, and every so often after, each client pings the server several times and records round-trip time and server time.
-- The client keeps the offset from the pings with the lowest round trip (NTP-style) and stamps presses with server-adjusted time.
-- The server rejects timestamps that are implausible (in the future, or earlier than the unlock).
+- Firebase gives each client an estimated offset between its own clock and server time (`.info/serverTimeOffset`).
+- Clients stamp presses with server-adjusted time.
+- Security rules reject timestamps that are implausible (in the future, or earlier than the unlock).
+- If play-testing shows the offset isn't accurate enough, add our own estimate: write several server timestamps, measure the round trips, and keep the offset from the fastest one.
 
 **Early-press lockout**
 
@@ -98,9 +109,9 @@ No inventory tracking and no turn tracking: any player can trade with any other 
 
 The core and the buzzer come first, because the buzzer tests the hardest part (real-time sync) on the smallest feature.
 
-1. **Room core:** create and join by code, player list, host role, reconnect, SignalR hub.
+1. **Room core:** Firebase setup, security rules, deployment to GitHub Pages, create and join by code, player list, host role, reconnect, taking over from an absent host.
 2. **Buzzer room:** unlock, press, winner, reset; first with server arrival order.
-3. **Clock sync:** add the ping-based offset and the collection window; test with phones on different networks.
+3. **Clock sync:** use Firebase's clock offset and add the collection window; test with phones on different networks.
 4. **Lockout:** early-press lockout and the host’s clear button.
 5. **Play-test** at a real quiz night and fix what feels off.
 6. **Trading room:** resource templates, offer board, accept, counter, pick partner, cancel.

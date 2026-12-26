@@ -1,0 +1,54 @@
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6 # The database emulator runs on Java.
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      - run: npm test -- --watch=false
+      - run: npm run test:firebase
+      - name: Check that the Firebase config is filled in
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if ! grep -Eq "databaseURL: *['\"]https://" src/environments/environment.ts; then
+            echo "::error::Add the Firebase web config, including databaseURL, to src/environments/environment.ts"
+            exit 1
+          fi
+      - run: npm run build -- --base-href "/${{ github.event.repository.name }}/"
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/game-rooms/browser
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,29 @@
+import { ApplicationConfig, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideRouter, withComponentInputBinding, withHashLocation } from '@angular/router';
+import { provideServiceWorker } from '@angular/service-worker';
+import { routes } from './app.routes';
+import { Auth } from './application/auth';
+import { Clock } from './application/clock';
+import { DeviceStore } from './application/device-store';
+import { RoomStore } from './application/room-store';
+import { ROOM_TYPES } from './application/room-type';
+import { buzzerRoomType } from './features/buzzer/buzzer-room-type';
+import { tradingRoomType } from './features/trading/trading-room-type';
+import { FirebaseAuth } from './infrastructure/firebase-auth';
+import { FirebaseClock } from './infrastructure/firebase-clock';
+import { FirebaseRoomStore } from './infrastructure/firebase-room-store';
+import { LocalDeviceStore } from './infrastructure/local-device-store';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    // GitHub Pages can't rewrite URLs, so routes live after the #.
+    provideRouter(routes, withHashLocation(), withComponentInputBinding()),
+    provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode() }),
+    { provide: Auth, useClass: FirebaseAuth },
+    { provide: Clock, useClass: FirebaseClock },
+    { provide: DeviceStore, useClass: LocalDeviceStore },
+    { provide: RoomStore, useClass: FirebaseRoomStore },
+    { provide: ROOM_TYPES, useValue: [buzzerRoomType, tradingRoomType] },
+  ],
+};

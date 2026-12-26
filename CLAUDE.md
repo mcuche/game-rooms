@@ -4,41 +4,43 @@ An app for in-person games. Players join a shared virtual room on their phones, 
 
 ## Stack
 
-- **Frontend:** Angular (latest stable), TypeScript in strict mode, built as an installable PWA. Standalone components and signals.
-- **Backend:** .NET (latest LTS), C#, ASP.NET Core with SignalR for real-time communication.
-- **State:** in memory on the server. No database in v1.
-- **Auth:** none. Players join with a room code and a display name.
+- **App:** Angular (latest stable), TypeScript in strict mode, built as an installable PWA. Standalone components and signals.
+- **Real-time and state:** Firebase Realtime Database. There is no back-end of our own.
+- **Auth:** Firebase anonymous sign-in, with no login screen. Players join with a room code and a display name.
+- **Hosting:** GitHub Pages, deployed with GitHub Actions.
+- **Cost:** stay on Firebase's free Spark plan. Don't use anything that needs the Blaze plan, such as Cloud Functions.
 
-## Solution layout (clean architecture)
+## App layout (clean architecture)
 
 ```
-src/
-  GameRooms.Domain/          # entities and rules, no dependencies
-  GameRooms.Application/     # use cases, interfaces (IRoomStore, IClock, IRoomType)
-  GameRooms.Infrastructure/  # in-memory room store, system clock
-  GameRooms.Api/             # ASP.NET Core host, SignalR RoomHub, DI setup
-  web/                       # Angular PWA
-tests/
-  GameRooms.Domain.Tests/
-  GameRooms.Application.Tests/
+src/app/
+  domain/          # entities and rules, plain TypeScript, no dependencies
+  application/     # use cases, interfaces (RoomStore, Clock, RoomType)
+  infrastructure/  # Firebase room store, server-synced clock
+  features/        # Angular UI: room-core, buzzer, trading
+database.rules.json  # Realtime Database security rules
 ```
 
-- Dependencies point inward: Api → Infrastructure → Application → Domain. Domain references nothing.
-- Every room type is a module that implements `IRoomType` in Application. The room core never references a concrete room type.
-- Adding a room type must not require changes to the room core.
-- Inject time through `IClock` so the buzzer logic stays testable. Never call `DateTime.UtcNow` directly in Domain or Application.
+- Dependencies point inward: features and infrastructure → application → domain. Domain imports nothing, including Angular and Firebase.
+- Only `infrastructure/` imports the Firebase SDK. The app's root config binds the interfaces to their implementations.
+- Every room type is a module that implements `RoomType` from `application/`. The room core never references a concrete room type.
+- Adding a room type must not require changes to the room core. Registering it in the root config and adding its security rules is fine.
+- Inject time through `Clock` so the buzzer logic stays testable. Never call `Date.now()` or `new Date()` directly in `domain/` or `application/`.
 
 ## Conventions
 
-- C#: file-scoped namespaces, nullable reference types on, records for value objects and DTOs.
-- Keep SignalR hub methods thin: they call Application services and contain no logic of their own.
-- Angular: one feature folder per room type (`room-core`, `buzzer`, `trading`), plus a single service that wraps the SignalR connection.
-- Tests: xUnit for .NET and the Angular default test runner for the frontend. Test the core logic first: picking the earliest press, lockout rules, and offer state transitions.
+- Use readonly types for value objects and database models.
+- Keep components thin: they call `application/` use cases and contain no game rules.
+- One feature folder per room type, plus `room-core`.
+- Use database transactions when several players can write the same value.
+- Security rules deny by default. Update them in the same change as any new database path.
+- The Firebase web config is public and can be committed. Never commit service account keys.
+- Tests: the Angular default test runner. Test the core logic first: picking the earliest press, lockout rules, and offer state transitions.
 
 ## How to work
 
 - Build one milestone at a time, in the order given in `docs/plan.md`.
 - Before writing features for a new milestone, show the plan and the files you'll create, and wait for my go-ahead.
-- Keep changes small and focused, and make sure `dotnet build`, `dotnet test` and `ng build` pass before you call a milestone done.
-- Ask before adding a new NuGet or npm package.
+- Keep changes small and focused, and make sure `npm test`, `npm run test:firebase` and `npm run build` pass before you call a milestone done.
+- Ask before adding a new npm package. `firebase` is already approved.
 - Don't build features from the "Later, not in v1" list unless I ask.

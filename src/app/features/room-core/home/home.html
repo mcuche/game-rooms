@@ -1,0 +1,48 @@
+<h1>Game rooms</h1>
+
+<form class="card" (ngSubmit)="join()">
+  <h2>Join a room</h2>
+  <label for="code">Room code</label>
+  <input
+    id="code"
+    name="code"
+    class="code-input"
+    autocomplete="off"
+    autocapitalize="characters"
+    spellcheck="false"
+    maxlength="7"
+    aria-describedby="join-error"
+    [(ngModel)]="code"
+  />
+  <p id="join-error" class="error" role="alert">{{ joinError() }}</p>
+  <button type="submit">Join room</button>
+</form>
+
+<form class="card" (ngSubmit)="create()">
+  <h2>Host a room</h2>
+  <label for="name">Your name</label>
+  <input
+    id="name"
+    name="name"
+    autocomplete="nickname"
+    aria-describedby="create-error"
+    [maxlength]="maxNameLength"
+    [(ngModel)]="name"
+  />
+  <fieldset>
+    <legend>Room type</legend>
+    @for (roomType of roomTypes; track roomType.id) {
+      <label class="option">
+        <input type="radio" name="type" [value]="roomType.id" [(ngModel)]="type" />
+        <span>
+          <strong>{{ roomType.name }}</strong>
+          {{ roomType.description }}
+        </span>
+      </label>
+    }
+  </fieldset>
+  <p id="create-error" class="error" role="alert">{{ createError() }}</p>
+  <button type="submit" [disabled]="creating()">
+    {{ creating() ? 'Creating room…' : 'Create room' }}
+  </button>
+</form>

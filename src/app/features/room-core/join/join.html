@@ -1,0 +1,17 @@
+<h1>Join room {{ code() }}</h1>
+
+<form class="card" (ngSubmit)="join()">
+  <label for="name">Your name</label>
+  <input
+    id="name"
+    name="name"
+    autocomplete="nickname"
+    aria-describedby="error"
+    [maxlength]="maxNameLength"
+    [(ngModel)]="name"
+  />
+  <p id="error" class="error" role="alert">{{ error() }}</p>
+  <button type="submit" [disabled]="joining()">{{ joining() ? 'Joining…' : 'Join room' }}</button>
+</form>
+
+<a routerLink="/">Use a different code</a>

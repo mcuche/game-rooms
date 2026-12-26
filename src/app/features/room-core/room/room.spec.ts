@@ -1,0 +1,99 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { ROOM_TYPES } from '../../../application/room-type';
+import { HOST_AWAY_LIMIT_MS } from '../../../domain/room';
+import { createFakes } from '../../../testing/fakes';
+import { BuzzerView } from '../../buzzer/buzzer-view';
+import { RoomPage } from './room';
+
+describe('RoomPage', () => {
+  let fakes: ReturnType<typeof createFakes>;
+  let fixture: ComponentFixture<RoomPage>;
+
+  beforeEach(async () => {
+    fakes = createFakes();
+    TestBed.configureTestingModule({
+      providers: [
+        ...fakes.providers,
+        provideRouter([]),
+        {
+          provide: ROOM_TYPES,
+          useValue: [
+            { id: 'test', name: 'Test room', description: '', loadView: async () => BuzzerView },
+          ],
+        },
+      ],
+    });
+    await fakes.store.create({ code: 'ABCD', type: 'test', hostId: 'host', hostName: 'Hana' });
+    fakes.store.connect('ABCD', 'host');
+  });
+
+  function open(): void {
+    fixture = TestBed.createComponent(RoomPage);
+    fixture.componentRef.setInput('code', 'ABCD');
+    fixture.autoDetectChanges();
+  }
+
+  const text = () => (fixture.nativeElement as HTMLElement).textContent;
+  const button = (label: string) =>
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      (element) => element.textContent.trim() === label,
+    );
+
+  it('sends players who have not joined to the join form', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    open();
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/join', 'ABCD'], { replaceUrl: true }),
+    );
+  });
+
+  it('lets a player take over once the host has been away for long enough', async () => {
+    await fakes.store.addPlayer('ABCD', 'me', 'Ana');
+    open();
+    await vi.waitFor(() => expect(text()).toContain('Players (2)'));
+    expect(text()).not.toContain('The host is away');
+
+    fakes.store.updatePlayer('ABCD', 'host', { awaySince: fakes.clock.time });
+    await vi.waitFor(() => expect(text()).toContain('The host is away'));
+    expect(button('Become host')).toBeUndefined();
+
+    fakes.clock.time += HOST_AWAY_LIMIT_MS;
+    await vi.waitFor(() => expect(button('Become host')).toBeDefined(), 3000);
+    button('Become host')!.click();
+    await vi.waitFor(() => expect(button('Yes, become host')).toBeDefined());
+    button('Yes, become host')!.click();
+    await vi.waitFor(() => expect(text()).toContain('You are now the host.'));
+    expect((await fakes.store.get('ABCD'))?.hostId).toBe('me');
+  });
+
+  it('does not claim the host is back when taking over fails for another reason', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await fakes.store.addPlayer('ABCD', 'me', 'Ana');
+    fakes.store.updatePlayer('ABCD', 'host', { awaySince: fakes.clock.time });
+    fakes.clock.time += HOST_AWAY_LIMIT_MS;
+    const claim = vi.spyOn(fakes.store, 'claimHost');
+    open();
+
+    for (const failure of [
+      () => claim.mockResolvedValueOnce(false),
+      () => claim.mockRejectedValueOnce(new Error('disconnected')),
+    ]) {
+      failure();
+      await vi.waitFor(() => expect(button('Become host')).toBeDefined(), 3000);
+      button('Become host')!.click();
+      await vi.waitFor(() => expect(button('Yes, become host')).toBeDefined());
+      button('Yes, become host')!.click();
+      await vi.waitFor(() => expect(text()).toContain('You couldn’t take over. Try again.'));
+      expect(text()).not.toContain('The host is back');
+    }
+  });
+
+  it('says when the room closes', async () => {
+    await fakes.store.addPlayer('ABCD', 'me', 'Ana');
+    open();
+    await vi.waitFor(() => expect(text()).toContain('Players (2)'));
+    await fakes.store.delete('ABCD');
+    await vi.waitFor(() => expect(text()).toContain('Room closed'));
+  });
+});

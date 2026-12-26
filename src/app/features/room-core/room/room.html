@@ -1,0 +1,72 @@
+@switch (state().status) {
+  @case ('loading') {
+    <p role="status">Opening room…</p>
+  }
+  @case ('closed') {
+    <h1>Room closed</h1>
+    <p>There’s no open room with the code {{ code() }}.</p>
+    <a routerLink="/">Join or host another room</a>
+  }
+  @case ('failed') {
+    <h1>Room unavailable</h1>
+    <p>The room couldn’t be opened. Check your connection, then reload the page.</p>
+    <a routerLink="/">Back to start</a>
+  }
+}
+
+@if (open(); as current) {
+  <header class="room-header">
+    <p>{{ roomType()?.name }}</p>
+    <h1 class="room-code">{{ current.room.code }}</h1>
+  </header>
+
+  @if (hostAway()) {
+    <section class="card notice" aria-label="Host away">
+      @if (!canClaim()) {
+        <p>The host is away. If they don’t come back soon, someone else can take over.</p>
+      } @else if (confirming()) {
+        <p>Take over as host? The current host will rejoin as a normal player.</p>
+        <div class="actions">
+          <button type="button" (click)="becomeHost()">Yes, become host</button>
+          <button type="button" class="secondary" (click)="confirming.set(false)">Cancel</button>
+        </div>
+      } @else {
+        <p>The host is away.</p>
+        <button type="button" (click)="confirming.set(true)">Become host</button>
+      }
+    </section>
+  }
+  <p class="status" role="status">{{ notice() }}</p>
+
+  <section class="card">
+    @if (view.hasValue()) {
+      <ng-container *ngComponentOutlet="view.value(); inputs: viewInputs()" />
+    } @else if (view.error() || !roomType()) {
+      <p>This room type couldn’t be loaded. Reload the page to try again.</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Players ({{ current.room.players.length }})</h2>
+    <ul class="players">
+      @for (player of current.room.players; track player.id) {
+        <li [class.away]="player.awaySince !== null">
+          <span class="player-name">
+            {{ player.name }}
+            @if (player.id === current.playerId) {
+              (you)
+            }
+          </span>
+          @if (player.id === current.room.hostId) {
+            <span class="badge">Host</span>
+          }
+          @if (player.awaySince !== null) {
+            <span class="badge muted">Away</span>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+
+  <app-invite [code]="current.room.code" />
+}

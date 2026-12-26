@@ -1,0 +1,57 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        // Reading needs the exact code: there is no read rule on "rooms", so rooms can't be listed.
+        ".read": "auth != null",
+        // Create a room under a free or expired code, or delete your own or an expired room.
+        // Expiry is 12 hours (43200000 ms), as in src/app/domain/room.ts.
+        ".write": "auth != null && ((newData.exists() && (!data.exists() || data.child('lastActiveAt').val() < now - 43200000) && newData.child('hostId').val() === auth.uid && newData.child('createdAt').val() === now && newData.child('players').child(auth.uid).exists()) || (data.exists() && !newData.exists() && (data.child('hostId').val() === auth.uid || data.child('lastActiveAt').val() < now - 43200000)))",
+        ".validate": "$code.matches(/^[A-HJKMNP-Z]{4}$/) && newData.hasChildren(['type', 'hostId', 'createdAt', 'lastActiveAt', 'players'])",
+        "type": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-z-]{0,29}$/)"
+        },
+        "createdAt": {
+          ".validate": "newData.val() === now || newData.val() === data.val()"
+        },
+        "lastActiveAt": {
+          ".write": "auth != null && newData.exists() && data.exists() && data.val() >= now - 43200000 && newData.parent().child('players').child(auth.uid).exists()",
+          ".validate": "newData.val() === now || newData.val() === data.val()"
+        },
+        "hostId": {
+          // A connected player can take over once the host has been away for 30 seconds.
+          ".write": "auth != null && data.exists() && data.val() !== auth.uid && newData.val() === auth.uid && data.parent().child('lastActiveAt').val() >= now - 43200000 && data.parent().child('players').child(auth.uid).child('connections').exists() && !data.parent().child('players').child(data.val()).child('connections').exists() && data.parent().child('players').child(data.val()).child('awaySince').val() <= now - 30000",
+          ".validate": "newData.isString() && newData.parent().child('players').child(newData.val()).exists()"
+        },
+        "players": {
+          "$uid": {
+            // Players write only their own entry.
+            ".write": "auth != null && auth.uid === $uid && newData.exists() && root.child('rooms').child($code).child('lastActiveAt').val() >= now - 43200000",
+            ".validate": "newData.hasChildren(['name', 'joinedAt', 'awaySince'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+            },
+            "joinedAt": {
+              ".validate": "newData.val() === now || newData.val() === data.val()"
+            },
+            // The last time the player went away. They are connected if "connections" exists.
+            "awaySince": {
+              ".validate": "newData.val() === now || newData.val() === data.val()"
+            },
+            "connections": {
+              "$connection": {
+                ".validate": "newData.val() === true"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
