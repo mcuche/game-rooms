@@ -183,6 +183,24 @@ legend {
   border: 1px solid var(--accent);
 }
 
+/* Below the page, so that it never moves the buzzer from under a finger. */
+app-update-notice {
+  position: sticky;
+  bottom: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+app-update-notice:not(:has(button)) {
+  display: none;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

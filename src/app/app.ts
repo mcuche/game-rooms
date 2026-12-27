@@ -3,11 +3,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterOutlet } from '@angular/router';
 import { debounce, timer } from 'rxjs';
 import { RoomStore } from './application/room-store';
+import { UpdateNotice } from './features/room-core/update-notice/update-notice';
 
 const OFFLINE_NOTICE_DELAY_MS = 2000;
 
 @Component({
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, UpdateNotice],
   selector: 'app-root',
   template: `
     <main>
@@ -15,6 +16,7 @@ const OFFLINE_NOTICE_DELAY_MS = 2000;
         <p class="banner" role="status">You’re offline. Reconnecting…</p>
       }
       <router-outlet />
+      <app-update-notice />
     </main>
   `,
 })
