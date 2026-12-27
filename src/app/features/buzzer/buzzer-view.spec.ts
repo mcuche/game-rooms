@@ -29,17 +29,56 @@ describe('BuzzerView', () => {
     await fixture.whenStable();
   }
   const text = () => (fixture.nativeElement as HTMLElement).textContent;
-  const button = () => (fixture.nativeElement as HTMLElement).querySelector('button')!;
+  const element = () => fixture.nativeElement as HTMLElement;
+  const button = () => element().querySelector<HTMLButtonElement>('.buzzer')!;
+  const control = () => element().querySelector<HTMLButtonElement>('button:not(.buzzer)');
 
-  it('lets the host unlock and reset, without a buzzer', async () => {
+  it('lets the host unlock, press and reset', async () => {
     await open('host');
-    expect(button().textContent).toContain('Unlock buzzers');
+    expect(control()!.textContent).toContain('Unlock buzzers');
+    expect(button().disabled).toBe(true);
+    control()!.click();
+    await vi.waitFor(() => expect(button().disabled).toBe(false));
     button().click();
-    await vi.waitFor(() => expect(text()).toContain('The buzzers are open.'));
-    await fakes.buzzer.press('ABCD', 'ana', fakes.clock.time);
-    await vi.waitFor(() => expect(text()).toContain('Ana was first.'));
-    button().click();
+    await vi.waitFor(() => expect(text()).toContain('You were first!'));
+    control()!.click();
     await vi.waitFor(() => expect(text()).toContain('The buzzers are locked.'));
+  });
+
+  it('keeps the host’s buzzer off until the server confirms the unlock', async () => {
+    const unlock = fakes.buzzer.unlock.bind(fakes.buzzer);
+    let confirm = () => {};
+    vi.spyOn(fakes.buzzer, 'unlock').mockImplementation(async (code, hostId) => {
+      await unlock(code, hostId);
+      await new Promise<void>((resolve) => (confirm = resolve));
+    });
+    await open('host');
+    control()!.click();
+    await vi.waitFor(() => expect(text()).toContain('Go!'));
+    expect(button().disabled).toBe(true);
+    confirm();
+    await vi.waitFor(() => expect(button().disabled).toBe(false));
+  });
+
+  it('shows the press while it is on its way, and allows another try if it fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let fail = () => {};
+    vi.spyOn(fakes.buzzer, 'press').mockReturnValue(
+      new Promise((_, reject) => (fail = () => reject(new Error('disconnect')))),
+    );
+    await open('ana');
+    await fakes.buzzer.unlock('ABCD', 'host');
+    await vi.waitFor(() => expect(button().disabled).toBe(false));
+    button().click();
+    await vi.waitFor(() => expect(button().textContent).toContain('Pressed'));
+    fail();
+    await vi.waitFor(() => expect(text()).toContain('That didn’t go through.'));
+    expect(button().disabled).toBe(false);
+  });
+
+  it('shows host controls to the host only', async () => {
+    await open('ana');
+    expect(control()).toBeNull();
   });
 
   it('counts one press when the finger goes down', async () => {
@@ -79,15 +118,16 @@ describe('BuzzerView', () => {
     await open('ana');
     fixture.componentRef.setInput('room', { ...room, hostId: 'ana' });
     await vi.waitFor(() => expect(text()).toContain('Reset, then replay it.'));
-    expect(button().textContent).toContain('Reset');
+    expect(control()!.textContent).toContain('Reset');
+    expect(button().disabled).toBe(true);
   });
 
   it('says when an action fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(fakes.buzzer, 'unlock').mockRejectedValue(new Error('disconnected'));
     await open('host');
-    button().click();
+    control()!.click();
     await vi.waitFor(() => expect(text()).toContain('That didn’t go through.'));
-    expect(button().disabled).toBe(false);
+    expect(control()!.disabled).toBe(false);
   });
 });

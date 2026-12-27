@@ -18,7 +18,8 @@ export class BuzzerView implements RoomTypeView {
   readonly room = input.required<Room>();
   readonly playerId = input.required<string>();
 
-  protected readonly busy = signal(false);
+  private readonly pending = signal<'press' | 'control' | null>(null);
+  protected readonly busy = computed(() => this.pending() !== null);
   protected readonly error = signal('');
   protected readonly failed = signal(false);
 
@@ -37,9 +38,13 @@ export class BuzzerView implements RoomTypeView {
 
   protected readonly isHost = computed(() => this.playerId() === this.room().hostId);
   protected readonly phase = computed(() => buzzerPhase(this.round() ?? null, this.room().hostId));
-  private readonly pressed = computed(() => hasPressed(this.round() ?? null, this.playerId()));
-  protected readonly canPress = computed(() =>
-    canPress(this.round() ?? null, this.playerId(), this.room().hostId),
+  /** Includes a press that is still on its way to the server. */
+  private readonly pressed = computed(
+    () => this.pending() === 'press' || hasPressed(this.round() ?? null, this.playerId()),
+  );
+  /** While busy, the host's phone can show a round that the server hasn't confirmed yet. */
+  protected readonly canPress = computed(
+    () => !this.busy() && canPress(this.round() ?? null, this.playerId(), this.room().hostId),
   );
   protected readonly won = computed(() => this.round()?.winnerId === this.playerId());
 
@@ -49,7 +54,7 @@ export class BuzzerView implements RoomTypeView {
       case 'locked':
         return isHost ? 'The buzzers are locked.' : 'Wait for the host to unlock.';
       case 'open':
-        return isHost ? 'The buzzers are open.' : 'Go!';
+        return 'Go!';
       case 'interrupted':
         return isHost
           ? 'The host changed during this question. Reset, then replay it.'
@@ -77,23 +82,25 @@ export class BuzzerView implements RoomTypeView {
   }
 
   protected unlock(): Promise<void> {
-    return this.run(() => this.actions.unlock(this.room(), this.playerId()));
+    return this.run('control', () => this.actions.unlock(this.room(), this.playerId()));
   }
 
   protected press(): Promise<void> {
-    return this.run(() => this.actions.press(this.room(), this.round() ?? null, this.playerId()));
+    return this.run('press', () =>
+      this.actions.press(this.room(), this.round() ?? null, this.playerId()),
+    );
   }
 
   protected reset(): Promise<void> {
-    return this.run(() => this.actions.reset(this.room(), this.playerId()));
+    return this.run('control', () => this.actions.reset(this.room(), this.playerId()));
   }
 
-  private async run(action: () => Promise<void>): Promise<void> {
+  private async run(kind: 'press' | 'control', action: () => Promise<void>): Promise<void> {
     // A tap sends both pointerdown and click.
     if (this.busy()) {
       return;
     }
-    this.busy.set(true);
+    this.pending.set(kind);
     this.error.set('');
     try {
       await action();
@@ -101,7 +108,7 @@ export class BuzzerView implements RoomTypeView {
       console.error(error);
       this.error.set('That didn’t go through. Check your connection and try again.');
     } finally {
-      this.busy.set(false);
+      this.pending.set(null);
     }
   }
 }

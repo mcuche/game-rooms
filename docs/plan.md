@@ -48,7 +48,7 @@ The core handles everything both room types share, so a new room type never touc
 - **Join:** players open a link (PWA, no install, no account), enter the code and a display name.
 - **Identity:** each player gets an anonymous Firebase user ID, kept in their browser, so they rejoin as the same player.
 - **Presence:** a live player list; Firebase detects disconnects, and those players are shown as away until they reconnect.
-- **Host role:** the room creator is the host and gets host-only controls from the active room type.
+- **Host role:** the room creator is the host and gets host-only controls from the active room type. They can play too.
 - **Lifetime:** rooms expire after 12 hours without anyone connected. With no server to delete them, the app treats an expired room as closed, its code can be reused, and a host's old rooms are deleted when they create a new one.
 - **Access:** security rules require sign-in, don't allow listing rooms, and limit host-only actions to the host.
 
@@ -62,7 +62,7 @@ The earliest press wins, measured on a synced clock so slower Wi-Fi doesn’t de
 **Question cycle**
 
 1. The host unlocks the buzzers.
-2. Players press; each press carries the phone’s synced timestamp.
+2. Players press, the host included; each press carries the phone’s synced timestamp.
 3. The host's phone waits a short collection window (about 150 ms) after the first press arrives, then picks the earliest timestamp and saves the winner.
 4. Everyone sees who won; the winner’s phone vibrates and flashes.
 5. The host resets for the next question.
@@ -71,7 +71,7 @@ The earliest press wins, measured on a synced clock so slower Wi-Fi doesn’t de
 
 - Firebase gives each client an estimated offset between its own clock and server time (`.info/serverTimeOffset`).
 - Clients stamp presses with server-adjusted time.
-- Security rules reject timestamps that are implausible (in the future, or earlier than the unlock).
+- Security rules reject timestamps that are implausible (more than a second in the future, or earlier than the unlock).
 - If play-testing shows the offset isn't accurate enough, add our own estimate: write several server timestamps, measure the round trips, and keep the offset from the fastest one.
 
 **Early-press lockout**
@@ -79,7 +79,7 @@ The earliest press wins, measured on a synced clock so slower Wi-Fi doesn’t de
 - A press before the host unlocks locks that player out for the rest of the question.
 - The host can clear all lockouts at any time; reset also clears them.
 
-**Host controls:** unlock, reset, clear lockouts.
+**Host controls:** unlock, reset, clear lockouts. The host has a buzzer like everyone else.
 
 ## Trading room
 

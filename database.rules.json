@@ -67,14 +67,15 @@
           "presses": {
             "$uid": {
               // Players press once, for themselves, until there is a winner or the host changes.
-              ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('rooms').child($code).child('players').child(auth.uid).exists() && root.child('rooms').child($code).child('hostId').val() !== auth.uid && root.child('rooms').child($code).child('buzzer').child('openedBy').val() === root.child('rooms').child($code).child('hostId').val() && !root.child('rooms').child($code).child('buzzer').child('winnerId').exists()",
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('rooms').child($code).child('players').child(auth.uid).exists() && root.child('rooms').child($code).child('buzzer').child('openedBy').val() === root.child('rooms').child($code).child('hostId').val() && !root.child('rooms').child($code).child('buzzer').child('winnerId').exists()",
               ".validate": "newData.hasChildren(['unlockedAt', 'pressedAt'])",
               // Must match the round, so a delayed press can't count for a later question.
               "unlockedAt": {
                 ".validate": "newData.val() === newData.parent().parent().parent().child('unlockedAt').val()"
               },
+              // Stamped by the phone. The extra second is for phones whose clock runs slightly fast.
               "pressedAt": {
-                ".validate": "newData.val() === now || newData.val() === data.val()"
+                ".validate": "newData.isNumber() && newData.val() >= newData.parent().parent().parent().child('unlockedAt').val() && newData.val() <= now + 1000"
               },
               "$other": {
                 ".validate": false

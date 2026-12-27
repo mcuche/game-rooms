@@ -61,18 +61,44 @@ describe('a buzzer question', () => {
       await vi.waitFor(() => phones.forEach(({ seen }) => expect(seen.round).toBeTruthy()));
 
       const accepted = await Promise.all([
-        ana.store.press(CODE, 'ana', ana.seen.round!.unlockedAt),
-        ben.store.press(CODE, 'ben', ben.seen.round!.unlockedAt),
+        ana.store.press(CODE, 'ana', ana.seen.round!.unlockedAt, ana.seen.round!.unlockedAt + 2),
+        ben.store.press(CODE, 'ben', ben.seen.round!.unlockedAt, ben.seen.round!.unlockedAt + 1),
       ]);
-      expect(accepted).toContain(true);
-      await vi.waitFor(() => {
-        expect(host.seen.round?.winnerId).toMatch(/^(ana|ben)$/);
-        phones.forEach(({ seen }) => expect(seen.round?.winnerId).toBe(host.seen.round?.winnerId));
-      });
+      expect(accepted).toEqual([true, true]);
+      await vi.waitFor(() =>
+        phones.forEach(({ seen }) => expect(seen.round?.winnerId).toBe('ben')),
+      );
 
       await host.store.reset(CODE);
       await vi.waitFor(() => phones.forEach(({ seen }) => expect(seen.round).toBeNull()));
     }
+  });
+
+  it('lets the host press as soon as the unlock is confirmed', async () => {
+    const [host, ana] = [phone('host'), phone('ana')];
+    await host.store.unlock(CODE, 'host');
+    const { unlockedAt } = host.seen.round!;
+    expect(await host.store.press(CODE, 'host', unlockedAt, unlockedAt)).toBe(true);
+    await vi.waitFor(() => expect(ana.seen.round?.winnerId).toBe('host'));
+  });
+
+  it('shows a press on the phone that pressed only once the server has it', async () => {
+    const host = phone('host');
+    await host.store.unlock(CODE, 'host');
+    const { unlockedAt } = host.seen.round!;
+    const pressing = host.store.press(CODE, 'host', unlockedAt, unlockedAt);
+    // A plain write would show up here straight away.
+    expect(host.seen.round!.presses).toEqual([]);
+    await pressing;
+    expect(host.seen.round!.presses).toEqual([{ playerId: 'host', pressedAt: unlockedAt }]);
+  });
+
+  it('counts one press per player and round', async () => {
+    const [host, ana] = [phone('host'), phone('ana')];
+    await host.store.unlock(CODE, 'host');
+    const { unlockedAt } = host.seen.round!;
+    expect(await ana.store.press(CODE, 'ana', unlockedAt, unlockedAt + 5)).toBe(true);
+    expect(await ana.store.press(CODE, 'ana', unlockedAt, unlockedAt)).toBe(false);
   });
 
   it('reports a press for an earlier question as too late', async () => {
@@ -82,7 +108,7 @@ describe('a buzzer question', () => {
     const earlier = ana.seen.round!.unlockedAt;
     await host.store.reset(CODE);
     await host.store.unlock(CODE, 'host');
-    expect(await ana.store.press(CODE, 'ana', earlier)).toBe(false);
+    expect(await ana.store.press(CODE, 'ana', earlier, Date.now())).toBe(false);
     expect(host.seen.round?.winnerId).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import {
   onValue,
   ref,
   remove,
+  runTransaction,
   serverTimestamp,
   set,
 } from 'firebase/database';
@@ -44,15 +45,25 @@ export class FirebaseBuzzerStore extends BuzzerStore {
     await set(this.round(code), { unlockedAt: serverTimestamp(), openedBy: hostId });
   }
 
-  async press(code: string, playerId: string, unlockedAt: number): Promise<boolean> {
+  async press(
+    code: string,
+    playerId: string,
+    unlockedAt: number,
+    pressedAt: number,
+  ): Promise<boolean> {
+    const press: PressRecord = { unlockedAt, pressedAt };
     try {
-      await set(child(this.round(code), `presses/${playerId}`), {
-        unlockedAt,
-        pressedAt: serverTimestamp(),
-      });
-      return true;
+      // A plain write would show the host their own press early, and so start collecting presses
+      // before slower phones have had the same time. Only a transaction can wait for the server.
+      const { committed } = await runTransaction(
+        child(this.round(code), `presses/${playerId}`),
+        (existing: PressRecord | null) => (existing === null ? press : undefined),
+        { applyLocally: false },
+      );
+      return committed;
     } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'PERMISSION_DENIED') {
+      // Unlike other writes, a refused transaction has no error code.
+      if (error instanceof Error && error.message === 'permission_denied') {
         return false;
       }
       throw error;

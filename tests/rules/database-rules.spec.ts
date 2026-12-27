@@ -210,17 +210,26 @@ describe('buzzer', () => {
     await assertFails(unlock('host'));
   });
 
-  it('lets each player press once, for themselves, at the server’s time', async () => {
+  it('lets each player press once, for themselves, including the host', async () => {
     await seed();
     await assertFails(press('guest', 1));
     const round = await openRound();
     await assertFails(press('guest', round, 'sleeper'));
-    await assertFails(press('guest', round, 'guest', round));
     await assertFails(press('stranger', round));
-    await assertFails(press('host', round));
+    await assertSucceeds(press('host', round));
     await assertSucceeds(press('guest', round));
     await assertFails(press('guest', round));
     await assertFails(remove(ref(as('guest'), `${BUZZER}/presses/guest`)));
+  });
+
+  it('refuses press times before the unlock, too far in the future or not a number', async () => {
+    await seed();
+    const round = await openRound();
+    await assertFails(press('guest', round, 'guest', round - 1));
+    await assertFails(press('guest', round, 'guest', Date.now() + 5_000));
+    await assertFails(press('guest', round, 'guest', String(round)));
+    await assertSucceeds(press('guest', round, 'guest', round));
+    await assertSucceeds(press('sleeper', round, 'sleeper', Date.now() + 500));
   });
 
   it('refuses a press for an earlier question', async () => {
