@@ -1,3 +1,6 @@
+/** How long presses are collected after the first one, so a slower connection can still win. */
+export const COLLECTION_WINDOW_MS = 150;
+
 export interface Press {
   readonly playerId: string;
   /** Server time in milliseconds since the epoch. */
@@ -32,11 +35,14 @@ export function hasPressed(round: BuzzerRound | null, playerId: string): boolean
   return round?.presses.some((press) => press.playerId === playerId) ?? false;
 }
 
-/** The host only runs the buzzers. Everyone else can press once per round. */
+/** Everyone can press once per round, including the host. */
 export function canPress(round: BuzzerRound | null, playerId: string, hostId: string): boolean {
-  return (
-    playerId !== hostId && buzzerPhase(round, hostId) === 'open' && !hasPressed(round, playerId)
-  );
+  return buzzerPhase(round, hostId) === 'open' && !hasPressed(round, playerId);
+}
+
+/** A phone's estimate of the server time can run behind, but no real press comes before the unlock. */
+export function pressTime(round: BuzzerRound, now: number): number {
+  return Math.max(round.unlockedAt, now);
 }
 
 /** Ties go to the lowest player ID, so the result never depends on the order of the list. */

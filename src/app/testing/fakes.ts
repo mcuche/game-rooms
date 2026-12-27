@@ -153,13 +153,17 @@ export class InMemoryBuzzerStore extends BuzzerStore {
     });
   }
 
-  async press(_code: string, playerId: string, unlockedAt: number): Promise<boolean> {
+  async press(
+    _code: string,
+    playerId: string,
+    unlockedAt: number,
+    pressedAt: number,
+  ): Promise<boolean> {
     const round = this.round.value;
     if (!round || round.unlockedAt !== unlockedAt || round.winnerId !== null) {
       return false;
     }
-    const press = { playerId, pressedAt: this.clock.now() };
-    this.round.next({ ...round, presses: [...round.presses, press] });
+    this.round.next({ ...round, presses: [...round.presses, { playerId, pressedAt }] });
     return true;
   }
 

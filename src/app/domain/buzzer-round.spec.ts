@@ -4,6 +4,7 @@ import {
   canPress,
   earliestPress,
   hasPressed,
+  pressTime,
   winnerToSave,
 } from './buzzer-round';
 
@@ -29,14 +30,19 @@ describe('buzzer round', () => {
     expect(buzzerPhase(round({ winnerId: 'ana' }), 'ben')).toBe('won');
   });
 
-  it('lets each player except the host press once while open', () => {
+  it('lets everyone press once while open, including the host', () => {
     expect(canPress(round(), 'ana', 'host')).toBe(true);
     expect(canPress(round({ presses: [ben] }), 'ana', 'host')).toBe(true);
     expect(canPress(round({ presses: [ana] }), 'ana', 'host')).toBe(false);
-    expect(canPress(round(), 'host', 'host')).toBe(false);
+    expect(canPress(round(), 'host', 'host')).toBe(true);
     expect(canPress(null, 'ana', 'host')).toBe(false);
     expect(canPress(round({ winnerId: 'ben' }), 'ana', 'host')).toBe(false);
     expect(canPress(round(), 'ana', 'ben')).toBe(false);
+  });
+
+  it('never times a press before the unlock', () => {
+    expect(pressTime(round(), 130)).toBe(130);
+    expect(pressTime(round(), 90)).toBe(100);
   });
 
   it('knows who has pressed', () => {
