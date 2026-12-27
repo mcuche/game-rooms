@@ -166,6 +166,29 @@ describe('taking over as host', () => {
   });
 });
 
+describe('measuring the clock', () => {
+  const stamp = (uid: string, value: unknown = serverTimestamp(), target = uid) =>
+    set(ref(as(uid), `clock/${target}`), value);
+
+  it('lets players write, read and delete only their own entry', async () => {
+    await assertSucceeds(stamp('guest'));
+    await assertSucceeds(stamp('guest'));
+    await assertSucceeds(get(ref(as('guest'), 'clock/guest')));
+    await assertFails(stamp('other', serverTimestamp(), 'guest'));
+    await assertFails(get(ref(as('other'), 'clock/guest')));
+    await assertFails(remove(ref(as('other'), 'clock/guest')));
+    await assertFails(get(ref(as('guest'), 'clock')));
+    await assertFails(set(ref(env.unauthenticatedContext().database(), 'clock/x'), 1));
+    await assertSucceeds(remove(ref(as('guest'), 'clock/guest')));
+  });
+
+  it('takes only the server’s time', async () => {
+    await assertFails(stamp('guest', Date.now() - HOUR));
+    await assertFails(stamp('guest', 'now'));
+    await assertFails(stamp('guest', { at: serverTimestamp() }));
+  });
+});
+
 describe('buzzer', () => {
   const BUZZER = `${ROOM}/buzzer`;
   const unlock = (uid: string, extra = {}) =>

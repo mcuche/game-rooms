@@ -6,6 +6,7 @@ import { AppUpdates } from './application/app-updates';
 import { Auth } from './application/auth';
 import { BuzzerStore } from './application/buzzer/buzzer-store';
 import { Clock } from './application/clock';
+import { ClockSync } from './application/clock-sync';
 import { DeviceStore } from './application/device-store';
 import { RoomStore } from './application/room-store';
 import { ROOM_TYPES } from './application/room-type';
@@ -26,7 +27,9 @@ export const appConfig: ApplicationConfig = {
     provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode() }),
     { provide: AppUpdates, useClass: ServiceWorkerUpdates },
     { provide: Auth, useClass: FirebaseAuth },
-    { provide: Clock, useClass: FirebaseClock },
+    FirebaseClock,
+    { provide: Clock, useExisting: FirebaseClock },
+    { provide: ClockSync, useExisting: FirebaseClock },
     { provide: DeviceStore, useClass: LocalDeviceStore },
     { provide: RoomStore, useClass: FirebaseRoomStore },
     { provide: BuzzerStore, useClass: FirebaseBuzzerStore },

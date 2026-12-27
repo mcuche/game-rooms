@@ -1,8 +1,9 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, switchMap } from 'rxjs';
 import { BuzzerActions } from '../../application/buzzer/buzzer-actions';
 import { WatchBuzzer } from '../../application/buzzer/watch-buzzer';
+import { KeepClockSynced } from '../../application/keep-clock-synced';
 import { RoomTypeView } from '../../application/room-type';
 import { buzzerPhase, canPress, canPressEarly, hasPressed } from '../../domain/buzzer-round';
 import { findPlayer, Room } from '../../domain/room';
@@ -107,6 +108,7 @@ export class BuzzerView implements RoomTypeView {
   });
 
   constructor() {
+    inject(KeepClockSynced).execute().pipe(takeUntilDestroyed()).subscribe();
     effect(() => {
       if (this.won()) {
         // Safari on iPhone doesn't support vibration. The buzzer flashes everywhere.
