@@ -4,7 +4,7 @@ import { catchError, EMPTY, switchMap } from 'rxjs';
 import { BuzzerActions } from '../../application/buzzer/buzzer-actions';
 import { WatchBuzzer } from '../../application/buzzer/watch-buzzer';
 import { RoomTypeView } from '../../application/room-type';
-import { buzzerPhase, canPress, hasPressed } from '../../domain/buzzer-round';
+import { buzzerPhase, canPress, canPressEarly, hasPressed } from '../../domain/buzzer-round';
 import { findPlayer, Room } from '../../domain/room';
 
 @Component({
@@ -36,21 +36,52 @@ export class BuzzerView implements RoomTypeView {
     ),
   );
 
+  protected readonly lockedOut = toSignal(
+    toObservable(this.code).pipe(
+      switchMap((code) => this.watchBuzzer.lockouts(code)),
+      catchError((error: unknown) => {
+        console.error(error);
+        this.failed.set(true);
+        return EMPTY;
+      }),
+    ),
+    { initialValue: [] as readonly string[] },
+  );
+  protected readonly lockedOutNames = computed(() =>
+    this.room()
+      .players.filter((player) => this.lockedOut().includes(player.id))
+      .map((player) => player.name)
+      .join(', '),
+  );
+  private readonly isLockedOut = computed(() => this.lockedOut().includes(this.playerId()));
+
   protected readonly isHost = computed(() => this.playerId() === this.room().hostId);
   protected readonly phase = computed(() => buzzerPhase(this.round() ?? null, this.room().hostId));
   /** Includes a press that is still on its way to the server. */
   private readonly pressed = computed(
     () => this.pending() === 'press' || hasPressed(this.round() ?? null, this.playerId()),
   );
-  /** While busy, the host's phone can show a round that the server hasn't confirmed yet. */
-  protected readonly canPress = computed(
-    () => !this.busy() && canPress(this.round() ?? null, this.playerId(), this.room().hostId),
-  );
+  /**
+   * The buzzer also takes presses while it is locked: those lock the player out.
+   * While busy, the host's phone can show a round that the server hasn't confirmed yet.
+   */
+  protected readonly canPress = computed(() => {
+    const round = this.round() ?? null;
+    return (
+      !this.busy() &&
+      (canPress(round, this.lockedOut(), this.playerId(), this.room().hostId) ||
+        canPressEarly(round, this.lockedOut(), this.playerId()))
+    );
+  });
   protected readonly won = computed(() => this.round()?.winnerId === this.playerId());
 
   protected readonly status = computed(() => {
     const isHost = this.isHost();
-    switch (this.phase()) {
+    const phase = this.phase();
+    if (this.isLockedOut() && (phase === 'locked' || phase === 'open')) {
+      return 'You pressed too early. You’re out for this question.';
+    }
+    switch (phase) {
       case 'locked':
         return isHost ? 'The buzzers are locked.' : 'Wait for the host to unlock.';
       case 'open':
@@ -68,6 +99,9 @@ export class BuzzerView implements RoomTypeView {
   protected readonly buzzerLabel = computed(() => {
     if (this.won()) {
       return 'Answer!';
+    }
+    if (this.isLockedOut()) {
+      return 'Locked out';
     }
     return this.phase() === 'open' ? (this.pressed() ? 'Pressed' : 'Buzz!') : 'Locked';
   });
@@ -87,12 +121,16 @@ export class BuzzerView implements RoomTypeView {
 
   protected press(): Promise<void> {
     return this.run('press', () =>
-      this.actions.press(this.room(), this.round() ?? null, this.playerId()),
+      this.actions.press(this.room(), this.round() ?? null, this.lockedOut(), this.playerId()),
     );
   }
 
   protected reset(): Promise<void> {
     return this.run('control', () => this.actions.reset(this.room(), this.playerId()));
+  }
+
+  protected clearLockouts(): Promise<void> {
+    return this.run('control', () => this.actions.clearLockouts(this.room(), this.playerId()));
   }
 
   private async run(kind: 'press' | 'control', action: () => Promise<void>): Promise<void> {

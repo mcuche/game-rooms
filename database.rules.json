@@ -67,7 +67,8 @@
           "presses": {
             "$uid": {
               // Players press once, for themselves, until there is a winner or the host changes.
-              ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('rooms').child($code).child('players').child(auth.uid).exists() && root.child('rooms').child($code).child('buzzer').child('openedBy').val() === root.child('rooms').child($code).child('hostId').val() && !root.child('rooms').child($code).child('buzzer').child('winnerId').exists()",
+              // Players who are locked out can't press.
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('rooms').child($code).child('players').child(auth.uid).exists() && root.child('rooms').child($code).child('buzzer').child('openedBy').val() === root.child('rooms').child($code).child('hostId').val() && !root.child('rooms').child($code).child('buzzer').child('winnerId').exists() && !root.child('rooms').child($code).child('buzzerLockouts').child(auth.uid).exists()",
               ".validate": "newData.hasChildren(['unlockedAt', 'pressedAt'])",
               // Must match the round, so a delayed press can't count for a later question.
               "unlockedAt": {
@@ -84,6 +85,15 @@
           },
           "$other": {
             ".validate": false
+          }
+        },
+        // When players pressed before the unlock, which locks them out until the host clears it.
+        "buzzerLockouts": {
+          ".write": "auth != null && data.parent().child('hostId').val() === auth.uid && !newData.exists()",
+          "$uid": {
+            // Players lock out only themselves. If the unlock came before the press, it isn't early.
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('rooms').child($code).child('type').val() === 'buzzer' && root.child('rooms').child($code).child('lastActiveAt').val() >= now - 43200000 && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
+            ".validate": "newData.isNumber() && newData.val() <= now + 1000 && (!root.child('rooms').child($code).child('buzzer').exists() || newData.val() < root.child('rooms').child($code).child('buzzer').child('unlockedAt').val())"
           }
         },
         "$other": {

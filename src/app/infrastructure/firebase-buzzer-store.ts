@@ -8,6 +8,7 @@ import {
   runTransaction,
   serverTimestamp,
   set,
+  update,
 } from 'firebase/database';
 import { Observable } from 'rxjs';
 import { BuzzerStore } from '../application/buzzer/buzzer-store';
@@ -41,6 +42,16 @@ export class FirebaseBuzzerStore extends BuzzerStore {
     );
   }
 
+  watchLockouts(code: string): Observable<readonly string[]> {
+    return new Observable((subscriber) =>
+      onValue(
+        this.lockouts(code),
+        (snapshot) => subscriber.next(Object.keys(snapshot.val() ?? {})),
+        (error) => subscriber.error(error),
+      ),
+    );
+  }
+
   async unlock(code: string, hostId: string): Promise<void> {
     await set(this.round(code), { unlockedAt: serverTimestamp(), openedBy: hostId });
   }
@@ -52,12 +63,37 @@ export class FirebaseBuzzerStore extends BuzzerStore {
     pressedAt: number,
   ): Promise<boolean> {
     const press: PressRecord = { unlockedAt, pressedAt };
+    return this.writeOnce(child(this.round(code), `presses/${playerId}`), press);
+  }
+
+  async lockOut(code: string, playerId: string, pressedAt: number): Promise<boolean> {
+    return this.writeOnce(child(this.lockouts(code), playerId), pressedAt);
+  }
+
+  async clearLockouts(code: string): Promise<void> {
+    await remove(this.lockouts(code));
+  }
+
+  async saveWinner(code: string, winnerId: string): Promise<void> {
+    await set(child(this.round(code), 'winnerId'), winnerId);
+  }
+
+  async reset(code: string): Promise<void> {
+    // One write, so no phone sees the lockouts of a question that is over.
+    await update(ref(this.database, `rooms/${code}`), { buzzer: null, buzzerLockouts: null });
+  }
+
+  /**
+   * Writes a value that isn't there yet. Returns false if there is one, or the rules refuse.
+   *
+   * A plain write would show the host their own press early, and so start collecting presses
+   * before slower phones have had the same time. Only a transaction can wait for the server.
+   */
+  private async writeOnce(target: DatabaseReference, value: unknown): Promise<boolean> {
     try {
-      // A plain write would show the host their own press early, and so start collecting presses
-      // before slower phones have had the same time. Only a transaction can wait for the server.
       const { committed } = await runTransaction(
-        child(this.round(code), `presses/${playerId}`),
-        (existing: PressRecord | null) => (existing === null ? press : undefined),
+        target,
+        (existing: unknown) => (existing === null ? value : undefined),
         { applyLocally: false },
       );
       return committed;
@@ -70,12 +106,8 @@ export class FirebaseBuzzerStore extends BuzzerStore {
     }
   }
 
-  async saveWinner(code: string, winnerId: string): Promise<void> {
-    await set(child(this.round(code), 'winnerId'), winnerId);
-  }
-
-  async reset(code: string): Promise<void> {
-    await remove(this.round(code));
+  private lockouts(code: string): DatabaseReference {
+    return ref(this.database, `rooms/${code}/buzzerLockouts`);
   }
 
   private round(code: string): DatabaseReference {

@@ -7,6 +7,11 @@ import { BuzzerStore } from './buzzer-store';
 export class WatchBuzzer {
   private readonly store = inject(BuzzerStore);
 
+  /** Follows who is locked out for pressing too early. */
+  lockouts(code: string): Observable<readonly string[]> {
+    return this.store.watchLockouts(code);
+  }
+
   /**
    * Follows the round. On the phone of the host who unlocked it, this also picks the winner,
    * a short time after the first press arrives.

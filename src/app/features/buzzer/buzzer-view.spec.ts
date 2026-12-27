@@ -36,8 +36,8 @@ describe('BuzzerView', () => {
   it('lets the host unlock, press and reset', async () => {
     await open('host');
     expect(control()!.textContent).toContain('Unlock buzzers');
-    expect(button().disabled).toBe(true);
     control()!.click();
+    await vi.waitFor(() => expect(button().textContent).toContain('Buzz!'));
     await vi.waitFor(() => expect(button().disabled).toBe(false));
     button().click();
     await vi.waitFor(() => expect(text()).toContain('You were first!'));
@@ -68,12 +68,39 @@ describe('BuzzerView', () => {
     );
     await open('ana');
     await fakes.buzzer.unlock('ABCD', 'host');
-    await vi.waitFor(() => expect(button().disabled).toBe(false));
+    await vi.waitFor(() => expect(button().textContent).toContain('Buzz!'));
     button().click();
     await vi.waitFor(() => expect(button().textContent).toContain('Pressed'));
     fail();
     await vi.waitFor(() => expect(text()).toContain('That didn’t go through.'));
     expect(button().disabled).toBe(false);
+  });
+
+  it('locks a player out for pressing early, and tells everyone', async () => {
+    await open('ana');
+    expect(button().classList).toContain('locked');
+    button().dispatchEvent(new Event('pointerdown'));
+    button().click();
+    await vi.waitFor(() => expect(button().textContent).toContain('Locked out'));
+    expect(text()).toContain('You pressed too early.');
+    expect(text()).toContain('Locked out: Ana');
+    expect(button().disabled).toBe(true);
+    await fakes.buzzer.unlock('ABCD', 'host');
+    await fixture.whenStable();
+    expect(button().disabled).toBe(true);
+    expect(control()).toBeNull();
+  });
+
+  it('lets the host clear lockouts when there are any', async () => {
+    const clear = () =>
+      [...element().querySelectorAll('button')].find((b) => b.textContent?.includes('Clear'));
+    await open('host');
+    expect(clear()).toBeUndefined();
+    await fakes.buzzer.lockOut('ABCD', 'ben', fakes.clock.time);
+    await vi.waitFor(() => expect(text()).toContain('Locked out: Ben'));
+    clear()!.click();
+    await vi.waitFor(() => expect(text()).not.toContain('Locked out'));
+    expect(clear()).toBeUndefined();
   });
 
   it('shows host controls to the host only', async () => {
@@ -84,9 +111,8 @@ describe('BuzzerView', () => {
   it('counts one press when the finger goes down', async () => {
     const press = vi.spyOn(fakes.buzzer, 'press');
     await open('ana');
-    expect(button().disabled).toBe(true);
     await fakes.buzzer.unlock('ABCD', 'host');
-    await vi.waitFor(() => expect(button().disabled).toBe(false));
+    await vi.waitFor(() => expect(button().textContent).toContain('Buzz!'));
 
     button().dispatchEvent(new Event('pointerdown'));
     button().click();

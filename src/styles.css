@@ -265,6 +265,16 @@ app-buzzer-view {
   animation: buzzer-flash 0.5s 4;
 }
 
+.buzzer.locked {
+  opacity: 0.6;
+}
+
+.lockouts {
+  min-height: 1.5em;
+  margin: 0.25rem 0;
+  text-align: center;
+}
+
 @keyframes buzzer-flash {
   50% {
     background: var(--surface);
