@@ -1,8 +1,18 @@
 import { Provider } from '@angular/core';
-import { BehaviorSubject, filter, firstValueFrom, map, Observable } from 'rxjs';
+import {
+  BehaviorSubject,
+  defer,
+  EMPTY,
+  filter,
+  firstValueFrom,
+  map,
+  Observable,
+  Subject,
+} from 'rxjs';
 import { Auth } from '../application/auth';
 import { BuzzerStore } from '../application/buzzer/buzzer-store';
 import { Clock } from '../application/clock';
+import { ClockSync } from '../application/clock-sync';
 import { DeviceStore } from '../application/device-store';
 import { NewRoom, RoomStore } from '../application/room-store';
 import { BuzzerRound, isEarly } from '../domain/buzzer-round';
@@ -13,6 +23,22 @@ export class FakeClock extends Clock {
   time = 1_000_000_000;
   now(): number {
     return this.time;
+  }
+}
+
+export class FakeClockSync extends ClockSync {
+  measured = 0;
+  readonly resumes = new Subject<void>();
+
+  measure(): Observable<never> {
+    return defer(() => {
+      this.measured++;
+      return EMPTY;
+    });
+  }
+
+  resumed(): Observable<void> {
+    return this.resumes;
   }
 }
 
@@ -201,16 +227,18 @@ export class InMemoryBuzzerStore extends BuzzerStore {
 
 export function createFakes() {
   const clock = new FakeClock();
+  const clockSync = new FakeClockSync();
   const auth = new FakeAuth();
   const device = new FakeDeviceStore();
   const store = new InMemoryRoomStore(clock);
   const buzzer = new InMemoryBuzzerStore(clock);
   const providers: Provider[] = [
     { provide: Clock, useValue: clock },
+    { provide: ClockSync, useValue: clockSync },
     { provide: Auth, useValue: auth },
     { provide: DeviceStore, useValue: device },
     { provide: RoomStore, useValue: store },
     { provide: BuzzerStore, useValue: buzzer },
   ];
-  return { clock, auth, device, store, buzzer, providers };
+  return { clock, clockSync, auth, device, store, buzzer, providers };
 }

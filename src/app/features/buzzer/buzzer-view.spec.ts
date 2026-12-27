@@ -103,6 +103,14 @@ describe('BuzzerView', () => {
     expect(clear()).toBeUndefined();
   });
 
+  it('keeps the clock synced only while it is open', async () => {
+    await open('ana');
+    expect(fakes.clockSync.measured).toBe(1);
+    fixture.destroy();
+    fakes.clockSync.resumes.next();
+    expect(fakes.clockSync.measured).toBe(1);
+  });
+
   it('shows host controls to the host only', async () => {
     await open('ana');
     expect(control()).toBeNull();

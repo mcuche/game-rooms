@@ -69,10 +69,10 @@ The earliest press wins, measured on a synced clock so slower Wi-Fi doesn’t de
 
 **Clock sync**
 
-- Firebase gives each client an estimated offset between its own clock and server time (`.info/serverTimeOffset`).
+- Firebase gives each client an estimated offset between its own clock and server time (`.info/serverTimeOffset`). It ignores how long the server's message took to arrive, so it can be tens of milliseconds off.
+- In a buzzer room, each phone therefore measures its own offset: it writes 8 server timestamps, times the round trips, and keeps the offset from the fastest one. It does so on entering, after a reconnect, on returning to the app and every 2 minutes. Until that works, it uses Firebase's estimate.
 - Clients stamp presses with server-adjusted time.
 - Security rules reject timestamps that are implausible (more than a second in the future, or earlier than the unlock).
-- If play-testing shows the offset isn't accurate enough, add our own estimate: write several server timestamps, measure the round trips, and keep the offset from the fastest one.
 
 **Early-press lockout**
 

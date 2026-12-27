@@ -1,5 +1,14 @@
 {
   "rules": {
+    // Phones measure how far their clock is off by writing the server's time to their own entry.
+    // This is outside the rooms, so it doesn't send updates to everyone in one.
+    "clock": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.val() === now"
+      }
+    },
     "rooms": {
       "$code": {
         // Reading needs the exact code: there is no read rule on "rooms", so rooms can't be listed.
