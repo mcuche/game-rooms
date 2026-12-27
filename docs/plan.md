@@ -54,6 +54,7 @@ The core handles everything both room types share, so a new room type never touc
 
 - **Host away:** the room stays open and the host gets their role back when they return in the same browser. Once they have been away for 30 seconds, any connected player can tap **Become host** and confirm. The first one to do so takes over, and the old host rejoins as a normal player. There is no in-app vote, because players can agree out loud.
 - **Host drops during a buzzer question:** no winner is picked until there is a host again. The host then resets, and the question is replayed.
+- **App updates:** phones open their saved copy of the app first and download a new version in the background. On the home and join screens the app then switches by itself. In a room, or once someone is using a form, it shows a **Reload** button instead.
 
 ## Buzzer room
 
@@ -71,6 +72,7 @@ The earliest press wins, measured on a synced clock so slower Wi-Fi doesn’t de
 
 - Firebase gives each client an estimated offset between its own clock and server time (`.info/serverTimeOffset`). It ignores how long the server's message took to arrive, so it can be tens of milliseconds off.
 - In a buzzer room, each phone therefore measures its own offset: it writes 8 server timestamps, times the round trips, and keeps the offset from the fastest one. It does so on entering, after a reconnect, on returning to the app and every 2 minutes. Until that works, it uses Firebase's estimate.
+- Known limit: if a phone sends much slower than it receives, or the other way around, its press times are off by half the difference.
 - Clients stamp presses with server-adjusted time.
 - Security rules reject timestamps that are implausible (more than a second in the future, or earlier than the unlock).
 
@@ -111,10 +113,10 @@ No inventory tracking and no turn tracking: any player can trade with any other 
 
 The core and the buzzer come first, because the buzzer tests the hardest part (real-time sync) on the smallest feature.
 
-1. **Room core:** Firebase setup, security rules, deployment to GitHub Pages, create and join by code, player list, host role, reconnect, taking over from an absent host.
-2. **Buzzer room:** unlock, press, winner, reset; first with server arrival order.
-3. **Clock sync:** use Firebase's clock offset and add the collection window; test with phones on different networks.
-4. **Lockout:** early-press lockout and the host’s clear button.
+1. ✅ **Room core:** Firebase setup, security rules, deployment to GitHub Pages, create and join by code, player list, host role, reconnect, taking over from an absent host.
+2. ✅ **Buzzer room:** unlock, press, winner, reset; first with server arrival order.
+3. ✅ **Clock sync:** measure each phone's clock offset and add the collection window. Still to do: test with phones on different networks.
+4. ✅ **Lockout:** early-press lockout and the host’s clear button.
 5. **Play-test** at a real quiz night and fix what feels off.
 6. **Trading room:** resource templates, offer board, accept, counter, pick partner, cancel.
 7. **Play-test** with a game of Catan.

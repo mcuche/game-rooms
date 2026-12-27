@@ -26,5 +26,5 @@ npm run build
 
 1. In the [Firebase console](https://console.firebase.google.com), create a project on the free Spark plan. Add a Realtime Database in locked mode and turn on Anonymous sign-in.
 2. Register a web app and paste its config into `src/environments/environment.ts`. Make sure it includes `databaseURL`.
-3. Publish the security rules: paste `database.rules.json` into the console's Realtime Database **Rules** tab, or run `npx firebase login` and then `npx firebase deploy --only database --project <project-id>`. Do this again whenever the rules change.
+3. Publish the security rules: paste `database.rules.json` into the console's Realtime Database **Rules** tab, or run `npx firebase login` and then `npx firebase deploy --only database --project <project-id>`. Do this again whenever the rules change, before merging to `main`, because merging deploys the app straight away.
 4. In the GitHub repo, set **Settings → Pages → Source** to **GitHub Actions**. Every push to `main` then tests and deploys the site.
