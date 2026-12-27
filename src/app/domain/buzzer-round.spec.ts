@@ -2,8 +2,10 @@ import {
   BuzzerRound,
   buzzerPhase,
   canPress,
+  canPressEarly,
   earliestPress,
   hasPressed,
+  isEarly,
   pressTime,
   winnerToSave,
 } from './buzzer-round';
@@ -31,13 +33,31 @@ describe('buzzer round', () => {
   });
 
   it('lets everyone press once while open, including the host', () => {
-    expect(canPress(round(), 'ana', 'host')).toBe(true);
-    expect(canPress(round({ presses: [ben] }), 'ana', 'host')).toBe(true);
-    expect(canPress(round({ presses: [ana] }), 'ana', 'host')).toBe(false);
-    expect(canPress(round(), 'host', 'host')).toBe(true);
-    expect(canPress(null, 'ana', 'host')).toBe(false);
-    expect(canPress(round({ winnerId: 'ben' }), 'ana', 'host')).toBe(false);
-    expect(canPress(round(), 'ana', 'ben')).toBe(false);
+    expect(canPress(round(), [], 'ana', 'host')).toBe(true);
+    expect(canPress(round({ presses: [ben] }), [], 'ana', 'host')).toBe(true);
+    expect(canPress(round({ presses: [ana] }), [], 'ana', 'host')).toBe(false);
+    expect(canPress(round(), [], 'host', 'host')).toBe(true);
+    expect(canPress(null, [], 'ana', 'host')).toBe(false);
+    expect(canPress(round({ winnerId: 'ben' }), [], 'ana', 'host')).toBe(false);
+    expect(canPress(round(), [], 'ana', 'ben')).toBe(false);
+  });
+
+  it('keeps players who are locked out from pressing', () => {
+    expect(canPress(round(), ['ana'], 'ana', 'host')).toBe(false);
+    expect(canPress(round(), ['ana'], 'ben', 'host')).toBe(true);
+  });
+
+  it('lets a player press early once, only while the buzzers are locked', () => {
+    expect(canPressEarly(null, [], 'ana')).toBe(true);
+    expect(canPressEarly(null, ['ana'], 'ana')).toBe(false);
+    expect(canPressEarly(round(), [], 'ana')).toBe(false);
+    expect(canPressEarly(round({ winnerId: 'ben' }), [], 'ana')).toBe(false);
+  });
+
+  it('calls a press early if it came before the unlock', () => {
+    expect(isEarly(null, 100)).toBe(true);
+    expect(isEarly(round(), 99)).toBe(true);
+    expect(isEarly(round(), 100)).toBe(false);
   });
 
   it('never times a press before the unlock', () => {

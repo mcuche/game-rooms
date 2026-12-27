@@ -3,9 +3,13 @@ import { Injector } from '@angular/core';
 import { initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { ref, set } from 'firebase/database';
 import { readFileSync } from 'node:fs';
+import { of } from 'rxjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuzzerStore } from '../../src/app/application/buzzer/buzzer-store';
+import { BuzzerActions } from '../../src/app/application/buzzer/buzzer-actions';
 import { WatchBuzzer } from '../../src/app/application/buzzer/watch-buzzer';
+import { Clock } from '../../src/app/application/clock';
+import { RoomStore } from '../../src/app/application/room-store';
 import { BuzzerRound } from '../../src/app/domain/buzzer-round';
 import { FIREBASE } from '../../src/app/infrastructure/firebase-app';
 import { FirebaseBuzzerStore } from '../../src/app/infrastructure/firebase-buzzer-store';
@@ -42,6 +46,9 @@ function phone(uid: string) {
       { provide: FIREBASE, useValue: { database: env.authenticatedContext(uid).database() } },
       { provide: BuzzerStore, useClass: FirebaseBuzzerStore, deps: [] },
       { provide: WatchBuzzer, deps: [] },
+      { provide: BuzzerActions, deps: [] },
+      { provide: RoomStore, useValue: { online: () => of(true) } },
+      { provide: Clock, useValue: { now: () => Date.now() } },
     ],
   });
   const seen: { round: BuzzerRound | null | undefined } = { round: undefined };
@@ -49,7 +56,12 @@ function phone(uid: string) {
     .get(WatchBuzzer)
     .execute(CODE, uid)
     .subscribe((round) => (seen.round = round));
-  return { store: injector.get(BuzzerStore), seen };
+  const lockouts: { ids: readonly string[] } = { ids: [] };
+  injector
+    .get(WatchBuzzer)
+    .lockouts(CODE)
+    .subscribe((ids) => (lockouts.ids = ids));
+  return { store: injector.get(BuzzerStore), actions: injector.get(BuzzerActions), seen, lockouts };
 }
 
 describe('a buzzer question', () => {
@@ -99,6 +111,33 @@ describe('a buzzer question', () => {
     const { unlockedAt } = host.seen.round!;
     expect(await ana.store.press(CODE, 'ana', unlockedAt, unlockedAt + 5)).toBe(true);
     expect(await ana.store.press(CODE, 'ana', unlockedAt, unlockedAt)).toBe(false);
+  });
+
+  it('locks a player out until the host resets', async () => {
+    const [host, ana, ben] = [phone('host'), phone('ana'), phone('ben')];
+    expect(await ana.store.lockOut(CODE, 'ana', Date.now())).toBe(true);
+    await vi.waitFor(() => expect(ben.lockouts.ids).toEqual(['ana']));
+    await host.store.unlock(CODE, 'host');
+    const { unlockedAt } = host.seen.round!;
+    expect(await ana.store.press(CODE, 'ana', unlockedAt, unlockedAt)).toBe(false);
+    await host.store.reset(CODE);
+    await vi.waitFor(() => expect(ben.lockouts.ids).toEqual([]));
+    expect(host.seen.round).toBeNull();
+
+    await ana.store.lockOut(CODE, 'ana', Date.now());
+    await host.store.clearLockouts(CODE);
+    await host.store.unlock(CODE, 'host');
+    const next = host.seen.round!.unlockedAt;
+    expect(await ana.store.press(CODE, 'ana', next, next)).toBe(true);
+  });
+
+  it('counts a press just after the unlock on a phone that had not heard about it', async () => {
+    const [host, ana] = [phone('host'), phone('ana')];
+    await host.store.unlock(CODE, 'host');
+    const room = { code: CODE, type: 'buzzer', hostId: 'host', lastActiveAt: 0, players: [] };
+    await ana.actions.press(room, null, [], 'ana');
+    expect(ana.lockouts.ids).toEqual([]);
+    await vi.waitFor(() => expect(host.seen.round?.winnerId).toBe('ana'));
   });
 
   it('reports a press for an earlier question as too late', async () => {

@@ -5,7 +5,7 @@ import { BuzzerStore } from '../application/buzzer/buzzer-store';
 import { Clock } from '../application/clock';
 import { DeviceStore } from '../application/device-store';
 import { NewRoom, RoomStore } from '../application/room-store';
-import { BuzzerRound } from '../domain/buzzer-round';
+import { BuzzerRound, isEarly } from '../domain/buzzer-round';
 import { Player } from '../domain/player';
 import { canClaimHost, isExpired, Room } from '../domain/room';
 
@@ -135,6 +135,7 @@ export class InMemoryRoomStore extends RoomStore {
 /** Holds one round, whatever the room code. */
 export class InMemoryBuzzerStore extends BuzzerStore {
   readonly round = new BehaviorSubject<BuzzerRound | null>(null);
+  readonly lockouts = new BehaviorSubject<readonly string[]>([]);
 
   constructor(private readonly clock: Clock) {
     super();
@@ -142,6 +143,10 @@ export class InMemoryBuzzerStore extends BuzzerStore {
 
   watch(): Observable<BuzzerRound | null> {
     return this.round;
+  }
+
+  watchLockouts(): Observable<readonly string[]> {
+    return this.lockouts;
   }
 
   async unlock(_code: string, hostId: string): Promise<void> {
@@ -160,7 +165,12 @@ export class InMemoryBuzzerStore extends BuzzerStore {
     pressedAt: number,
   ): Promise<boolean> {
     const round = this.round.value;
-    if (!round || round.unlockedAt !== unlockedAt || round.winnerId !== null) {
+    if (
+      !round ||
+      round.unlockedAt !== unlockedAt ||
+      round.winnerId !== null ||
+      this.lockouts.value.includes(playerId)
+    ) {
       return false;
     }
     this.round.next({ ...round, presses: [...round.presses, { playerId, pressedAt }] });
@@ -171,8 +181,21 @@ export class InMemoryBuzzerStore extends BuzzerStore {
     this.round.next({ ...this.round.value!, winnerId });
   }
 
+  async lockOut(_code: string, playerId: string, pressedAt: number): Promise<boolean> {
+    if (!isEarly(this.round.value, pressedAt) || this.lockouts.value.includes(playerId)) {
+      return false;
+    }
+    this.lockouts.next([...this.lockouts.value, playerId]);
+    return true;
+  }
+
+  async clearLockouts(): Promise<void> {
+    this.lockouts.next([]);
+  }
+
   async reset(): Promise<void> {
     this.round.next(null);
+    this.lockouts.next([]);
   }
 }
 

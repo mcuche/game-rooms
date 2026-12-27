@@ -2,6 +2,7 @@ import { ApplicationConfig, isDevMode, provideBrowserGlobalErrorListeners } from
 import { provideRouter, withComponentInputBinding, withHashLocation } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
+import { AppUpdates } from './application/app-updates';
 import { Auth } from './application/auth';
 import { BuzzerStore } from './application/buzzer/buzzer-store';
 import { Clock } from './application/clock';
@@ -15,6 +16,7 @@ import { FirebaseBuzzerStore } from './infrastructure/firebase-buzzer-store';
 import { FirebaseClock } from './infrastructure/firebase-clock';
 import { FirebaseRoomStore } from './infrastructure/firebase-room-store';
 import { LocalDeviceStore } from './infrastructure/local-device-store';
+import { ServiceWorkerUpdates } from './infrastructure/service-worker-updates';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -22,6 +24,7 @@ export const appConfig: ApplicationConfig = {
     // GitHub Pages can't rewrite URLs, so routes live after the #.
     provideRouter(routes, withHashLocation(), withComponentInputBinding()),
     provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode() }),
+    { provide: AppUpdates, useClass: ServiceWorkerUpdates },
     { provide: Auth, useClass: FirebaseAuth },
     { provide: Clock, useClass: FirebaseClock },
     { provide: DeviceStore, useClass: LocalDeviceStore },

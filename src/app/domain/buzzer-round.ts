@@ -35,9 +35,31 @@ export function hasPressed(round: BuzzerRound | null, playerId: string): boolean
   return round?.presses.some((press) => press.playerId === playerId) ?? false;
 }
 
-/** Everyone can press once per round, including the host. */
-export function canPress(round: BuzzerRound | null, playerId: string, hostId: string): boolean {
-  return buzzerPhase(round, hostId) === 'open' && !hasPressed(round, playerId);
+/** Everyone who isn't locked out can press once per round, including the host. */
+export function canPress(
+  round: BuzzerRound | null,
+  lockedOut: readonly string[],
+  playerId: string,
+  hostId: string,
+): boolean {
+  return (
+    buzzerPhase(round, hostId) === 'open' &&
+    !hasPressed(round, playerId) &&
+    !lockedOut.includes(playerId)
+  );
+}
+
+/** While the buzzers are locked, a press locks the player out of the next round. */
+export function canPressEarly(
+  round: BuzzerRound | null,
+  lockedOut: readonly string[],
+  playerId: string,
+): boolean {
+  return round === null && !lockedOut.includes(playerId);
+}
+
+export function isEarly(round: BuzzerRound | null, pressedAt: number): boolean {
+  return round === null || pressedAt < round.unlockedAt;
 }
 
 /** A phone's estimate of the server time can run behind, but no real press comes before the unlock. */

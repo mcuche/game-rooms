@@ -76,7 +76,9 @@ The earliest press wins, measured on a synced clock so slower Wi-Fi doesn’t de
 
 **Early-press lockout**
 
-- A press before the host unlocks locks that player out for the rest of the question.
+- A press before the host unlocks locks that player out for the rest of the question. This includes the host.
+- The synced press time decides, so a press just after the unlock counts even if that phone hadn't heard about the unlock yet.
+- Everyone sees who is locked out.
 - The host can clear all lockouts at any time; reset also clears them.
 
 **Host controls:** unlock, reset, clear lockouts. The host has a buzzer like everyone else.

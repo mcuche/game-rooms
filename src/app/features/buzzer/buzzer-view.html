@@ -10,18 +10,30 @@
     type="button"
     class="buzzer"
     [class.won]="won()"
+    [class.locked]="phase() === 'locked'"
     [disabled]="!canPress()"
     (pointerdown)="press()"
     (click)="press()"
   >
     {{ buzzerLabel() }}
   </button>
+  <!-- Always there, so the controls below don't move when someone is locked out. -->
+  <p class="lockouts">
+    @if (lockedOutNames()) {
+      Locked out: {{ lockedOutNames() }}
+    }
+  </p>
 
   @if (isHost()) {
     @if (phase() === 'locked') {
       <button type="button" [disabled]="busy()" (click)="unlock()">Unlock buzzers</button>
     } @else {
       <button type="button" class="secondary" [disabled]="busy()" (click)="reset()">Reset</button>
+    }
+    @if (lockedOut().length > 0) {
+      <button type="button" class="secondary" [disabled]="busy()" (click)="clearLockouts()">
+        Clear lockouts
+      </button>
     }
   }
   <p class="error" role="alert">{{ error() }}</p>

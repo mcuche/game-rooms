@@ -263,4 +263,54 @@ describe('buzzer', () => {
     await assertSucceeds(remove(ref(as('guest'), BUZZER)));
     await assertSucceeds(unlock('guest'));
   });
+
+  const LOCKOUTS = `${ROOM}/buzzerLockouts`;
+  const lockOut = (uid: string, pressedAt: unknown, target = uid) =>
+    set(ref(as(uid), `${LOCKOUTS}/${target}`), pressedAt);
+
+  it('lets players lock out only themselves, once, in a buzzer room they joined', async () => {
+    await seed();
+    await assertFails(lockOut('guest', Date.now(), 'sleeper'));
+    await assertFails(lockOut('stranger', Date.now()));
+    await assertFails(lockOut('guest', 'now'));
+    await assertFails(lockOut('guest', Date.now() + 5_000));
+    await assertSucceeds(lockOut('guest', Date.now()));
+    await assertSucceeds(lockOut('host', Date.now()));
+    await assertFails(lockOut('guest', Date.now()));
+    await seed({ idleMs: 13 * HOUR });
+    await assertFails(lockOut('guest', Date.now()));
+    await seed();
+    await env.withSecurityRulesDisabled(async (context) => {
+      await set(ref(context.database(), `${ROOM}/type`), 'trading');
+    });
+    await assertFails(lockOut('guest', Date.now()));
+  });
+
+  it('goes by the press time once the buzzers are unlocked', async () => {
+    await seed();
+    const round = await openRound();
+    await assertFails(lockOut('guest', round));
+    await assertSucceeds(lockOut('guest', round - 1));
+  });
+
+  it('refuses presses from players who are locked out, until the host clears it', async () => {
+    await seed();
+    await assertSucceeds(lockOut('guest', Date.now() - 1));
+    const round = await openRound();
+    await assertFails(press('guest', round));
+    await assertSucceeds(press('sleeper', round));
+    await assertFails(remove(ref(as('guest'), LOCKOUTS)));
+    await assertFails(remove(ref(as('guest'), `${LOCKOUTS}/guest`)));
+    await assertSucceeds(remove(ref(as('host'), LOCKOUTS)));
+    await assertSucceeds(press('guest', round));
+  });
+
+  it('lets only the host reset the round and the lockouts together', async () => {
+    await seed();
+    await assertSucceeds(lockOut('guest', Date.now() - 1));
+    await openRound();
+    const reset = { buzzer: null, buzzerLockouts: null };
+    await assertFails(update(ref(as('guest'), ROOM), reset));
+    await assertSucceeds(update(ref(as('host'), ROOM), reset));
+  });
 });
