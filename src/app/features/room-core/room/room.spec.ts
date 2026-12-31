@@ -46,12 +46,7 @@ describe('RoomPage', () => {
       (element) => element.textContent.trim() === label,
     );
 
-  const dialog = () =>
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('app-invite dialog');
-  const leaveDialog = () =>
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('app-leave dialog');
-  const leaveButton = () =>
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.leave');
+  const dialog = () => (fixture.nativeElement as HTMLElement).querySelector('dialog');
 
   it('opens the invite for a new room, and keeps it open as players join', async () => {
     fakes.auth.id = 'host';
@@ -69,7 +64,7 @@ describe('RoomPage', () => {
   it('leaves the invite closed when a host who is alone refreshes', async () => {
     fakes.auth.id = 'host';
     open();
-    await vi.waitFor(() => expect(button('Invite')).toBeDefined());
+    await vi.waitFor(() => expect(button('Menu')).toBeDefined());
     await fixture.whenStable();
     expect(dialog()!.open).toBe(false);
   });
@@ -77,10 +72,10 @@ describe('RoomPage', () => {
   it('leaves the invite closed for players who join, until they ask for it', async () => {
     await fakes.store.addPlayer('ABCD', 'me', 'Ana');
     open();
-    await vi.waitFor(() => expect(button('Invite')).toBeDefined());
+    await vi.waitFor(() => expect(button('Menu')).toBeDefined());
     await fixture.whenStable();
     expect(dialog()!.open).toBe(false);
-    button('Invite')!.click();
+    button('Menu')!.click();
     expect(dialog()!.open).toBe(true);
   });
 
@@ -137,9 +132,9 @@ describe('RoomPage', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await fakes.store.addPlayer('ABCD', 'me', 'Ana');
     open();
-    await vi.waitFor(() => expect(leaveButton()).not.toBeNull());
-    leaveButton()!.click();
-    expect(leaveDialog()!.open).toBe(false);
+    await vi.waitFor(() => expect(button('Menu')).toBeDefined());
+    button('Menu')!.click();
+    button('Leave room')!.click();
     expect(navigate).toHaveBeenCalledWith(['/']);
 
     const awaySince = async () =>
@@ -153,9 +148,10 @@ describe('RoomPage', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fakes.auth.id = 'host';
     open();
-    await vi.waitFor(() => expect(leaveButton()).not.toBeNull());
-    leaveButton()!.click();
-    expect(leaveDialog()!.open).toBe(true);
+    await vi.waitFor(() => expect(button('Menu')).toBeDefined());
+    button('Menu')!.click();
+    button('Leave room')!.click();
+    await vi.waitFor(() => expect(text()).toContain('Leave the room?'));
     expect(navigate).not.toHaveBeenCalled();
     button('Leave room')!.click();
     expect(navigate).toHaveBeenCalledWith(['/']);

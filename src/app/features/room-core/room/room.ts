@@ -10,14 +10,13 @@ import { RoomState, WatchRoom } from '../../../application/watch-room';
 import { canClaimHost, findPlayer, isHostAway } from '../../../domain/room';
 import { parseRoomCode } from '../../../domain/room-code';
 import { ROOM_CREATED } from '../room-created';
-import { Invite } from './invite';
-import { Leave } from './leave';
+import { RoomMenu } from './room-menu';
 
 type PageState = RoomState | { readonly status: 'loading' | 'failed' };
 
 @Component({
   selector: 'app-room',
-  imports: [Invite, Leave, NgComponentOutlet, RouterLink],
+  imports: [NgComponentOutlet, RoomMenu, RouterLink],
   templateUrl: './room.html',
 })
 export class RoomPage {

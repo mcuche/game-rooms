@@ -242,29 +242,16 @@ legend {
   color: var(--bg);
 }
 
-/* Two rows: leave and the room type, then the code and the invite. */
 .room-header {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
   align-items: center;
-  column-gap: 1rem;
-  margin: -0.75rem 0 1rem;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
 }
 
-.room-header > p {
+.room-header > div > p {
   color: var(--muted);
-}
-
-.room-header > app-invite {
-  justify-self: end;
-}
-
-button.leave {
-  margin-left: -0.75rem;
-  padding: 0.5rem 0.75rem;
-  border-color: transparent;
-  background: transparent;
-  color: var(--accent);
 }
 
 .room-code {
@@ -275,7 +262,7 @@ button.leave {
   letter-spacing: 0.15em;
 }
 
-.dialog {
+.room-menu {
   width: min(100% - 2rem, 24rem);
   padding: 1.25rem;
   border: 0;
@@ -285,20 +272,20 @@ button.leave {
   text-align: center;
 }
 
-.dialog[open] {
+.room-menu[open] {
   display: grid;
   gap: 0.75rem;
 }
 
-.dialog::backdrop {
+.room-menu::backdrop {
   background: #000a;
 }
 
-.dialog h2 {
+.room-menu h2 {
   margin: 0;
 }
 
-.invite .room-code {
+.room-menu .room-code {
   font-size: 3.5rem;
   line-height: 1;
   text-indent: 0.15em;
@@ -397,6 +384,16 @@ app-update-notice:not(:has(button)) {
   background: #ffb13d;
   color: #2b1a00;
   font-weight: 600;
+}
+
+.menu-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.menu-actions button {
+  padding-inline: 0.5rem;
 }
 
 /* Shrinks on short screens, so that the buttons below it stay in view. */
