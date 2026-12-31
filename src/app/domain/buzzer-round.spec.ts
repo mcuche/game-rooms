@@ -7,6 +7,9 @@ import {
   hasPressed,
   isEarly,
   pressTime,
+  MAX_UNLOCK_DELAY_MS,
+  MIN_UNLOCK_DELAY_MS,
+  unlockDelay,
   winnerToSave,
 } from './buzzer-round';
 
@@ -22,36 +25,51 @@ const ben = { playerId: 'ben', pressedAt: 110 };
 
 describe('buzzer round', () => {
   it('goes from locked to open to won', () => {
-    expect(buzzerPhase(null, 'host')).toBe('locked');
-    expect(buzzerPhase(round(), 'host')).toBe('open');
-    expect(buzzerPhase(round({ winnerId: 'ana' }), 'host')).toBe('won');
+    expect(buzzerPhase(null, true, 'host')).toBe('locked');
+    expect(buzzerPhase(round(), true, 'host')).toBe('open');
+    expect(buzzerPhase(round({ winnerId: 'ana' }), true, 'host')).toBe('won');
+  });
+
+  it('waits between 2 and 5 seconds before the buzzers open', () => {
+    expect(unlockDelay(() => 0)).toBe(MIN_UNLOCK_DELAY_MS);
+    expect(unlockDelay(() => 0.5)).toBe(3500);
+    expect(unlockDelay(() => 0.9999999)).toBe(MAX_UNLOCK_DELAY_MS);
+  });
+
+  it('gets ready until it opens, and a press then is early', () => {
+    expect(buzzerPhase(round(), false, 'host')).toBe('getting-ready');
+    expect(canPress(round(), false, [], 'ana', 'host')).toBe(false);
+    expect(canPressEarly(round(), false, [], 'ana', 'host')).toBe(true);
+    expect(canPressEarly(round(), false, ['ana'], 'ana', 'host')).toBe(false);
+    // The question is replayed, so a press doesn't matter.
+    expect(canPressEarly(round(), false, [], 'ana', 'ben')).toBe(false);
   });
 
   it('is interrupted when the host changes before there is a winner', () => {
-    expect(buzzerPhase(round({ presses: [ana] }), 'ben')).toBe('interrupted');
-    expect(buzzerPhase(round({ winnerId: 'ana' }), 'ben')).toBe('won');
+    expect(buzzerPhase(round({ presses: [ana] }), true, 'ben')).toBe('interrupted');
+    expect(buzzerPhase(round({ winnerId: 'ana' }), true, 'ben')).toBe('won');
   });
 
   it('lets everyone press once while open, including the host', () => {
-    expect(canPress(round(), [], 'ana', 'host')).toBe(true);
-    expect(canPress(round({ presses: [ben] }), [], 'ana', 'host')).toBe(true);
-    expect(canPress(round({ presses: [ana] }), [], 'ana', 'host')).toBe(false);
-    expect(canPress(round(), [], 'host', 'host')).toBe(true);
-    expect(canPress(null, [], 'ana', 'host')).toBe(false);
-    expect(canPress(round({ winnerId: 'ben' }), [], 'ana', 'host')).toBe(false);
-    expect(canPress(round(), [], 'ana', 'ben')).toBe(false);
+    expect(canPress(round(), true, [], 'ana', 'host')).toBe(true);
+    expect(canPress(round({ presses: [ben] }), true, [], 'ana', 'host')).toBe(true);
+    expect(canPress(round({ presses: [ana] }), true, [], 'ana', 'host')).toBe(false);
+    expect(canPress(round(), true, [], 'host', 'host')).toBe(true);
+    expect(canPress(null, true, [], 'ana', 'host')).toBe(false);
+    expect(canPress(round({ winnerId: 'ben' }), true, [], 'ana', 'host')).toBe(false);
+    expect(canPress(round(), true, [], 'ana', 'ben')).toBe(false);
   });
 
   it('keeps players who are locked out from pressing', () => {
-    expect(canPress(round(), ['ana'], 'ana', 'host')).toBe(false);
-    expect(canPress(round(), ['ana'], 'ben', 'host')).toBe(true);
+    expect(canPress(round(), true, ['ana'], 'ana', 'host')).toBe(false);
+    expect(canPress(round(), true, ['ana'], 'ben', 'host')).toBe(true);
   });
 
-  it('lets a player press early once, only while the buzzers are locked', () => {
-    expect(canPressEarly(null, [], 'ana')).toBe(true);
-    expect(canPressEarly(null, ['ana'], 'ana')).toBe(false);
-    expect(canPressEarly(round(), [], 'ana')).toBe(false);
-    expect(canPressEarly(round({ winnerId: 'ben' }), [], 'ana')).toBe(false);
+  it('lets a player press early once, only until the buzzers open', () => {
+    expect(canPressEarly(null, true, [], 'ana', 'host')).toBe(true);
+    expect(canPressEarly(null, true, ['ana'], 'ana', 'host')).toBe(false);
+    expect(canPressEarly(round(), true, [], 'ana', 'host')).toBe(false);
+    expect(canPressEarly(round({ winnerId: 'ben' }), true, [], 'ana', 'host')).toBe(false);
   });
 
   it('calls a press early if it came before the unlock', () => {

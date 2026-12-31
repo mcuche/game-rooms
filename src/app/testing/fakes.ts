@@ -11,6 +11,7 @@ import {
 } from 'rxjs';
 import { Auth } from '../application/auth';
 import { BuzzerStore } from '../application/buzzer/buzzer-store';
+import { WinnerAlert } from '../application/buzzer/winner-alert';
 import { Clock } from '../application/clock';
 import { ClockSync } from '../application/clock-sync';
 import { DeviceStore } from '../application/device-store';
@@ -175,9 +176,10 @@ export class InMemoryBuzzerStore extends BuzzerStore {
     return this.lockouts;
   }
 
-  async unlock(_code: string, hostId: string): Promise<void> {
+  /** Opens straight away, unless told otherwise. */
+  async unlock(_code: string, hostId: string, unlockedAt = this.clock.now()): Promise<void> {
     this.round.next({
-      unlockedAt: this.clock.now(),
+      unlockedAt,
       openedBy: hostId,
       presses: [],
       winnerId: null,
@@ -225,6 +227,21 @@ export class InMemoryBuzzerStore extends BuzzerStore {
   }
 }
 
+export class FakeWinnerAlert extends WinnerAlert {
+  started = 0;
+  active = false;
+
+  prepare(): void {
+    // Nothing to prepare.
+  }
+
+  start(): () => void {
+    this.started++;
+    this.active = true;
+    return () => (this.active = false);
+  }
+}
+
 export function createFakes() {
   const clock = new FakeClock();
   const clockSync = new FakeClockSync();
@@ -232,6 +249,7 @@ export function createFakes() {
   const device = new FakeDeviceStore();
   const store = new InMemoryRoomStore(clock);
   const buzzer = new InMemoryBuzzerStore(clock);
+  const alert = new FakeWinnerAlert();
   const providers: Provider[] = [
     { provide: Clock, useValue: clock },
     { provide: ClockSync, useValue: clockSync },
@@ -239,6 +257,7 @@ export function createFakes() {
     { provide: DeviceStore, useValue: device },
     { provide: RoomStore, useValue: store },
     { provide: BuzzerStore, useValue: buzzer },
+    { provide: WinnerAlert, useValue: alert },
   ];
-  return { clock, clockSync, auth, device, store, buzzer, providers };
+  return { clock, clockSync, auth, device, store, buzzer, alert, providers };
 }

@@ -6,6 +6,7 @@ import {
   canPressEarly,
   isEarly,
   pressTime,
+  unlockDelay,
 } from '../../domain/buzzer-round';
 import { Room } from '../../domain/room';
 import { Clock } from '../clock';
@@ -19,29 +20,33 @@ export class BuzzerActions {
   private readonly store = inject(BuzzerStore);
   private readonly clock = inject(Clock);
 
+  /** The buzzers open after a short random wait. */
   async unlock(room: Room, playerId: string): Promise<void> {
     if (playerId === room.hostId) {
-      await whenOnline(this.rooms.online(), () => this.store.unlock(room.code, playerId));
+      await whenOnline(this.rooms.online(), () =>
+        this.store.unlock(room.code, playerId, this.clock.now() + unlockDelay(Math.random)),
+      );
     }
   }
 
   /**
-   * Pressing before the unlock locks the player out.
+   * Pressing before the buzzers open locks the player out.
    * Does nothing if the player can't press now, or the press came too late.
    */
   async press(
     room: Room,
     round: BuzzerRound | null,
+    opened: boolean,
     lockedOut: readonly string[],
     playerId: string,
   ): Promise<void> {
-    if (round && canPress(round, lockedOut, playerId, room.hostId)) {
+    if (round && canPress(round, opened, lockedOut, playerId, room.hostId)) {
       // Taken before waiting for the connection, which must not cost the player any time.
       const pressedAt = pressTime(round, this.clock.now());
       await whenOnline(this.rooms.online(), () =>
         this.store.press(room.code, playerId, round.unlockedAt, pressedAt),
       );
-    } else if (canPressEarly(round, lockedOut, playerId)) {
+    } else if (canPressEarly(round, opened, lockedOut, playerId, room.hostId)) {
       const pressedAt = this.clock.now();
       await whenOnline(this.rooms.online(), () => this.pressEarly(room.code, playerId, pressedAt));
     }
@@ -63,7 +68,7 @@ export class BuzzerActions {
     if (await this.store.lockOut(code, playerId, pressedAt)) {
       return;
     }
-    // The buzzers were unlocked before the press, but this phone hadn't heard yet. So it counts.
+    // The buzzers opened before the press, but this phone hadn't noticed yet. So it counts.
     const round = await firstValueFrom(this.store.watch(code));
     if (round && !isEarly(round, pressedAt)) {
       await this.store.press(code, playerId, round.unlockedAt, pressedAt);

@@ -6,7 +6,6 @@ import {
   ref,
   remove,
   runTransaction,
-  serverTimestamp,
   set,
   update,
 } from 'firebase/database';
@@ -52,8 +51,8 @@ export class FirebaseBuzzerStore extends BuzzerStore {
     );
   }
 
-  async unlock(code: string, hostId: string): Promise<void> {
-    await set(this.round(code), { unlockedAt: serverTimestamp(), openedBy: hostId });
+  async unlock(code: string, hostId: string, unlockedAt: number): Promise<void> {
+    await set(this.round(code), { unlockedAt, openedBy: hostId });
   }
 
   async press(

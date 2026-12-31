@@ -1,15 +1,32 @@
 import { inject, Injectable } from '@angular/core';
-import { defer, finalize, Observable, tap } from 'rxjs';
+import { defer, finalize, Observable, of, switchMap, tap, timer } from 'rxjs';
 import { BuzzerRound, COLLECTION_WINDOW_MS, winnerToSave } from '../../domain/buzzer-round';
+import { Clock } from '../clock';
 import { BuzzerStore } from './buzzer-store';
+
+/** How often to look at the clock again, because it can be adjusted while waiting. */
+const CLOCK_CHECK_MS = 250;
 
 @Injectable({ providedIn: 'root' })
 export class WatchBuzzer {
   private readonly store = inject(BuzzerStore);
+  private readonly clock = inject(Clock);
 
   /** Follows who is locked out for pressing too early. */
   lockouts(code: string): Observable<readonly string[]> {
     return this.store.watchLockouts(code);
+  }
+
+  /** Emits the time the round opens, once it has come. */
+  opening(unlockedAt: number): Observable<number> {
+    return defer(() => {
+      const remaining = unlockedAt - this.clock.now();
+      return remaining <= 0
+        ? of(unlockedAt)
+        : timer(Math.min(Math.ceil(remaining), CLOCK_CHECK_MS)).pipe(
+            switchMap(() => this.opening(unlockedAt)),
+          );
+    });
   }
 
   /**

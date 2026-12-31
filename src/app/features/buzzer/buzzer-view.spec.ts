@@ -37,6 +37,8 @@ describe('BuzzerView', () => {
     await open('host');
     expect(control()!.textContent).toContain('Unlock buzzers');
     control()!.click();
+    await vi.waitFor(() => expect(button().textContent).toContain('Get ready'));
+    fakes.clock.time = fakes.buzzer.round.value!.unlockedAt;
     await vi.waitFor(() => expect(button().textContent).toContain('Buzz!'));
     await vi.waitFor(() => expect(button().disabled).toBe(false));
     button().click();
@@ -129,22 +131,35 @@ describe('BuzzerView', () => {
     expect(press).toHaveBeenCalledTimes(1);
   });
 
-  it('flashes and vibrates for the winner only', async () => {
-    const vibrate = vi.fn();
-    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { vibrate }));
-    try {
-      await open('ana');
-      await fakes.buzzer.unlock('ABCD', 'host');
-      await fakes.buzzer.saveWinner('ABCD', 'ben');
-      await vi.waitFor(() => expect(text()).toContain('Ben was first.'));
-      expect(vibrate).not.toHaveBeenCalled();
-      await fakes.buzzer.saveWinner('ABCD', 'ana');
-      await vi.waitFor(() => expect(text()).toContain('You were first!'));
-      expect(button().classList).toContain('won');
-      expect(vibrate).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.unstubAllGlobals();
-    }
+  it('flashes and alerts the winner only, until the host resets', async () => {
+    await open('ana');
+    await fakes.buzzer.unlock('ABCD', 'host');
+    await fakes.buzzer.saveWinner('ABCD', 'ben');
+    await vi.waitFor(() => expect(text()).toContain('Ben was first.'));
+    expect(fakes.alert.started).toBe(0);
+    await fakes.buzzer.saveWinner('ABCD', 'ana');
+    await vi.waitFor(() => expect(text()).toContain('You were first!'));
+    expect(button().classList).toContain('won');
+    expect(fakes.alert).toMatchObject({ started: 1, active: true });
+    await fakes.buzzer.reset();
+    await vi.waitFor(() => expect(fakes.alert.active).toBe(false));
+  });
+
+  it('shows "Get ready" without the time left until the buzzers open', async () => {
+    await open('ana');
+    await fakes.buzzer.unlock('ABCD', 'host', fakes.clock.time + 3000);
+    await vi.waitFor(() => expect(button().textContent).toContain('Get ready'));
+    expect(text()).not.toMatch(/\d/);
+    fakes.clock.time += 3000;
+    await vi.waitFor(() => expect(button().textContent).toContain('Buzz!'));
+  });
+
+  it('locks a player out for pressing while getting ready', async () => {
+    await open('ana');
+    await fakes.buzzer.unlock('ABCD', 'host', fakes.clock.time + 3000);
+    await vi.waitFor(() => expect(button().textContent).toContain('Get ready'));
+    button().click();
+    await vi.waitFor(() => expect(button().textContent).toContain('Locked out'));
   });
 
   it('tells the other players that they were too late', async () => {
