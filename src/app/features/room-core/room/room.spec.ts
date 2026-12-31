@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { ROOM_TYPES } from '../../../application/room-type';
 import { HOST_AWAY_LIMIT_MS } from '../../../domain/room';
 import { createFakes } from '../../../testing/fakes';
 import { BuzzerView } from '../../buzzer/buzzer-view';
+import { ROOM_CREATED } from '../room-created';
 import { RoomPage } from './room';
 
 describe('RoomPage', () => {
@@ -19,7 +21,7 @@ describe('RoomPage', () => {
     TestBed.configureTestingModule({
       providers: [
         ...fakes.providers,
-        provideRouter([]),
+        provideRouter([{ path: 'room/:code', component: RoomPage }], withComponentInputBinding()),
         {
           provide: ROOM_TYPES,
           useValue: [
@@ -46,14 +48,25 @@ describe('RoomPage', () => {
 
   const dialog = () => (fixture.nativeElement as HTMLElement).querySelector('dialog');
 
-  it('opens the invite for a host who is alone, and keeps it open as players join', async () => {
+  it('opens the invite for a new room, and keeps it open as players join', async () => {
     fakes.auth.id = 'host';
-    open();
+    const harness = await RouterTestingHarness.create();
+    await TestBed.inject(Router).navigate(['/room', 'ABCD'], { info: ROOM_CREATED });
+    fixture = harness.fixture as ComponentFixture<never>;
+    fixture.autoDetectChanges();
     await vi.waitFor(() => expect(dialog()?.open).toBe(true));
     expect(dialog()!.textContent).toContain('No one else has joined yet.');
     await fakes.store.addPlayer('ABCD', 'ana', 'Ana');
     await vi.waitFor(() => expect(dialog()!.textContent).toContain('2 players in the room.'));
     expect(dialog()!.open).toBe(true);
+  });
+
+  it('leaves the invite closed when a host who is alone refreshes', async () => {
+    fakes.auth.id = 'host';
+    open();
+    await vi.waitFor(() => expect(button('Invite')).toBeDefined());
+    await fixture.whenStable();
+    expect(dialog()!.open).toBe(false);
   });
 
   it('leaves the invite closed for players who join, until they ask for it', async () => {

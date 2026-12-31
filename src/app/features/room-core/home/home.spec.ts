@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { ROOM_TYPES, RoomType } from '../../../application/room-type';
 import { createFakes } from '../../../testing/fakes';
+import { ROOM_CREATED } from '../room-created';
 import { Home } from './home';
 
 const loadView = () => Promise.reject(new Error('Not needed here'));
@@ -50,6 +51,12 @@ describe('Home', () => {
       .find((button) => button.textContent.trim() === 'Create room')!
       .click();
     await vi.waitFor(() => expect(fakes.store.rooms.value.size).toBe(1));
-    expect([...fakes.store.rooms.value.values()][0].type).toBe('ready');
+    const [room] = fakes.store.rooms.value.values();
+    expect(room.type).toBe('ready');
+    await vi.waitFor(() =>
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/room', room.code], {
+        info: ROOM_CREATED,
+      }),
+    );
   });
 });

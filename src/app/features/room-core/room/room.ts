@@ -9,6 +9,7 @@ import { ROOM_TYPES } from '../../../application/room-type';
 import { RoomState, WatchRoom } from '../../../application/watch-room';
 import { canClaimHost, findPlayer, isHostAway } from '../../../domain/room';
 import { parseRoomCode } from '../../../domain/room-code';
+import { ROOM_CREATED } from '../room-created';
 import { Invite } from './invite';
 
 type PageState = RoomState | { readonly status: 'loading' | 'failed' };
@@ -72,6 +73,9 @@ export class RoomPage {
     params: () => this.roomType(),
     loader: ({ params }) => params.loadView(),
   });
+
+  /** Not after a refresh, when the host has already seen the invite. */
+  protected readonly justCreated = this.router.currentNavigation()?.extras.info === ROOM_CREATED;
 
   protected readonly confirming = signal(false);
   protected readonly notice = signal('');
