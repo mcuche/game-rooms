@@ -20,6 +20,15 @@
     <h1 class="room-code">{{ current.room.code }}</h1>
   </header>
 
+  <section class="card">
+    @if (view.hasValue()) {
+      <ng-container *ngComponentOutlet="view.value(); inputs: viewInputs()" />
+    } @else if (view.error() || !roomType()) {
+      <p>This room type couldn’t be loaded. Reload the page to try again.</p>
+    }
+  </section>
+
+  <!-- Below the room type, so that they never move its controls from under a finger. -->
   @if (hostAway()) {
     <section class="card notice" aria-label="Host away">
       @if (!canClaim()) {
@@ -37,14 +46,6 @@
     </section>
   }
   <p class="status" role="status">{{ notice() }}</p>
-
-  <section class="card">
-    @if (view.hasValue()) {
-      <ng-container *ngComponentOutlet="view.value(); inputs: viewInputs()" />
-    } @else if (view.error() || !roomType()) {
-      <p>This room type couldn’t be loaded. Reload the page to try again.</p>
-    }
-  </section>
 
   <section class="card">
     <h2>Players ({{ current.room.players.length }})</h2>

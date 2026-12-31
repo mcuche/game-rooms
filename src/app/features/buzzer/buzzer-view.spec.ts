@@ -147,6 +147,20 @@ describe('BuzzerView', () => {
     }
   });
 
+  it('tells the other players that they were too late', async () => {
+    await open('ana');
+    await fakes.buzzer.unlock('ABCD', 'host');
+    await fakes.buzzer.saveWinner('ABCD', 'ben');
+    await vi.waitFor(() => expect(button().textContent).toContain('Too late'));
+    expect(button().classList).toContain('late');
+    expect(button().disabled).toBe(true);
+  });
+
+  it('warns that pressing early locks you out', async () => {
+    await open('ana');
+    expect(text()).toContain('Pressing early locks you out.');
+  });
+
   it('asks a new host to reset and replay the question', async () => {
     await fakes.buzzer.unlock('ABCD', 'host');
     await open('ana');
