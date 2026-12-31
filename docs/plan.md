@@ -48,7 +48,6 @@ The core handles everything both room types share, so a new room type never touc
 - **Join:** players open a link (PWA, no install, no account), enter the code and a display name.
 - **Identity:** each player gets an anonymous Firebase user ID, kept in their browser, so they rejoin as the same player.
 - **Presence:** a live player list; Firebase detects disconnects, and those players are shown as away until they reconnect.
-- **Leave:** a button in the room goes back to the home screen, and the host confirms first. The player stays in the list as away and can rejoin with the code.
 - **Host role:** the room creator is the host and gets host-only controls from the active room type. They can play too.
 - **Lifetime:** rooms expire after 12 hours without anyone connected. With no server to delete them, the app treats an expired room as closed, its code can be reused, and a host's old rooms are deleted when they create a new one.
 - **Access:** security rules require sign-in, don't allow listing rooms, and limit host-only actions to the host.
