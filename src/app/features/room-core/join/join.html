@@ -1,6 +1,11 @@
-<h1>Join room {{ code() }}</h1>
+<header class="brand">
+  <img src="icons/icon.svg" alt="" width="64" height="64" />
+  <h1>
+    Join room <span class="room-code">{{ code() }}</span>
+  </h1>
+</header>
 
-<form class="card" (ngSubmit)="join()">
+<form class="card join-card" (ngSubmit)="join()">
   <label for="name">Your name</label>
   <input
     id="name"
@@ -14,4 +19,4 @@
   <button type="submit" [disabled]="joining()">{{ joining() ? 'Joining…' : 'Join room' }}</button>
 </form>
 
-<a routerLink="/">Use a different code</a>
+<a class="other-code" routerLink="/">Use a different code</a>

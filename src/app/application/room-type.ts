@@ -11,6 +11,8 @@ export interface RoomType {
   readonly id: string;
   readonly name: string;
   readonly description: string;
+  /** Listed when hosting, but can't be picked yet. */
+  readonly comingSoon?: boolean;
   readonly loadView: () => Promise<Type<RoomTypeView>>;
 }
 
