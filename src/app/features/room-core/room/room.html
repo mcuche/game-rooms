@@ -16,8 +16,16 @@
 
 @if (open(); as current) {
   <header class="room-header">
-    <p>{{ roomType()?.name }}</p>
-    <h1 class="room-code">{{ current.room.code }}</h1>
+    <div>
+      <p>{{ roomType()?.name }}</p>
+      <h1 class="room-code">{{ current.room.code }}</h1>
+    </div>
+    <!-- A new host needs the code and QR code first. -->
+    <app-invite
+      [code]="current.room.code"
+      [playerCount]="current.room.players.length"
+      [startOpen]="current.room.players.length === 1"
+    />
   </header>
 
   <section class="card">
@@ -52,12 +60,11 @@
     <ul class="players">
       @for (player of current.room.players; track player.id) {
         <li [class.away]="player.awaySince !== null">
-          <span class="player-name">
-            {{ player.name }}
-            @if (player.id === current.playerId) {
-              (you)
-            }
-          </span>
+          <span class="avatar" aria-hidden="true">{{ initial(player.name) }}</span>
+          <span class="player-name">{{ player.name }}</span>
+          @if (player.id === current.playerId) {
+            <span class="badge muted">You</span>
+          }
           @if (player.id === current.room.hostId) {
             <span class="badge">Host</span>
           }
@@ -68,6 +75,4 @@
       }
     </ul>
   </section>
-
-  <app-invite [code]="current.room.code" />
 }

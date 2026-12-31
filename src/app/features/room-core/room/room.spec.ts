@@ -11,6 +11,10 @@ describe('RoomPage', () => {
   let fixture: ComponentFixture<RoomPage>;
 
   beforeEach(async () => {
+    // jsdom has no showModal.
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
     fakes = createFakes();
     TestBed.configureTestingModule({
       providers: [
@@ -39,6 +43,28 @@ describe('RoomPage', () => {
     [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
       (element) => element.textContent.trim() === label,
     );
+
+  const dialog = () => (fixture.nativeElement as HTMLElement).querySelector('dialog');
+
+  it('opens the invite for a host who is alone, and keeps it open as players join', async () => {
+    fakes.auth.id = 'host';
+    open();
+    await vi.waitFor(() => expect(dialog()?.open).toBe(true));
+    expect(dialog()!.textContent).toContain('No one else has joined yet.');
+    await fakes.store.addPlayer('ABCD', 'ana', 'Ana');
+    await vi.waitFor(() => expect(dialog()!.textContent).toContain('2 players in the room.'));
+    expect(dialog()!.open).toBe(true);
+  });
+
+  it('leaves the invite closed for players who join, until they ask for it', async () => {
+    await fakes.store.addPlayer('ABCD', 'me', 'Ana');
+    open();
+    await vi.waitFor(() => expect(button('Invite')).toBeDefined());
+    await fixture.whenStable();
+    expect(dialog()!.open).toBe(false);
+    button('Invite')!.click();
+    expect(dialog()!.open).toBe(true);
+  });
 
   it('sends players who have not joined to the join form', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
