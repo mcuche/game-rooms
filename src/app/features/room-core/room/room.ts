@@ -101,6 +101,11 @@ export class RoomPage {
       });
   }
 
+  /** Splits by code point, so an emoji stays whole. */
+  protected initial(name: string): string {
+    return ([...name][0] ?? '').toUpperCase();
+  }
+
   protected async becomeHost(): Promise<void> {
     const open = this.open();
     if (!open) {
