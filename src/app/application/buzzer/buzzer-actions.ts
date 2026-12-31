@@ -30,7 +30,7 @@ export class BuzzerActions {
   }
 
   /**
-   * Pressing before the buzzers open locks the player out.
+   * Pressing after the unlock, but before the buzzers open, locks the player out.
    * Does nothing if the player can't press now, or the press came too late.
    */
   async press(

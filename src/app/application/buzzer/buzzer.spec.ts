@@ -169,11 +169,11 @@ describe('buzzer use cases', () => {
 
   it('locks out only those who press early, including the host, until a reset', async () => {
     watchAs('host');
+    await actions.unlock(room, 'host');
     await press('ana');
     await press('host');
     expect(fakes.buzzer.lockouts.value).toEqual(['ana', 'host']);
-    fakes.clock.time += 1;
-    await unlock();
+    fakes.clock.time = fakes.buzzer.round.value!.unlockedAt;
     await press('ana');
     await press('host');
     await press('ben');
@@ -191,9 +191,9 @@ describe('buzzer use cases', () => {
   });
 
   it('lets the host clear lockouts during a question', async () => {
+    await actions.unlock(room, 'host');
     await press('ana');
-    fakes.clock.time += 1;
-    await unlock();
+    fakes.clock.time = fakes.buzzer.round.value!.unlockedAt;
     await actions.clearLockouts(room, 'ana');
     expect(fakes.buzzer.lockouts.value).toEqual(['ana']);
     await actions.clearLockouts(room, 'host');
@@ -201,18 +201,12 @@ describe('buzzer use cases', () => {
     expect(fakes.buzzer.round.value?.presses).toHaveLength(1);
   });
 
-  it('goes by the press time when this phone has not heard about the unlock yet', async () => {
-    await unlock();
-    const { unlockedAt } = fakes.buzzer.round.value!;
-    fakes.clock.time = unlockedAt + 5;
-    await actions.press(room, null, false, [], 'ana');
+  it('ignores presses before the host unlocks', async () => {
+    await press('ana');
+    await press('host');
     expect(fakes.buzzer.lockouts.value).toEqual([]);
-    expect(fakes.buzzer.round.value?.presses).toEqual([
-      { playerId: 'ana', pressedAt: unlockedAt + 5 },
-    ]);
-    fakes.clock.time = unlockedAt - 5;
-    await actions.press(room, null, false, [], 'ben');
-    expect(fakes.buzzer.lockouts.value).toEqual(['ben']);
+    await unlock();
+    await press('ana');
     expect(fakes.buzzer.round.value?.presses).toHaveLength(1);
   });
 

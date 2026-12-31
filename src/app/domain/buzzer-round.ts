@@ -75,7 +75,7 @@ export function canPress(
   );
 }
 
-/** Until the buzzers open, a press locks the player out of the question. */
+/** While getting ready, a press locks the player out of the question. Before that, it does nothing. */
 export function canPressEarly(
   round: BuzzerRound | null,
   opened: boolean,
@@ -83,8 +83,7 @@ export function canPressEarly(
   playerId: string,
   hostId: string,
 ): boolean {
-  const phase = buzzerPhase(round, opened, hostId);
-  return (phase === 'locked' || phase === 'getting-ready') && !lockedOut.includes(playerId);
+  return buzzerPhase(round, opened, hostId) === 'getting-ready' && !lockedOut.includes(playerId);
 }
 
 export function isEarly(round: BuzzerRound | null, pressedAt: number): boolean {
