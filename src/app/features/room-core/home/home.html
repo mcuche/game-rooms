@@ -1,6 +1,9 @@
-<h1>Game rooms</h1>
+<header class="brand">
+  <img src="icons/icon.svg" alt="" width="64" height="64" />
+  <h1>Game rooms</h1>
+</header>
 
-<form class="card" (ngSubmit)="join()">
+<form class="card join-card" (ngSubmit)="join()">
   <h2>Join a room</h2>
   <label for="code">Room code</label>
   <input
@@ -11,14 +14,15 @@
     autocapitalize="characters"
     spellcheck="false"
     maxlength="7"
-    aria-describedby="join-error"
+    aria-describedby="code-hint join-error"
     [(ngModel)]="code"
   />
+  <p id="code-hint" class="hint">The 4 letters on the host’s phone.</p>
   <p id="join-error" class="error" role="alert">{{ joinError() }}</p>
   <button type="submit">Join room</button>
 </form>
 
-<form class="card" (ngSubmit)="create()">
+<form class="card host-card" (ngSubmit)="create()">
   <h2>Host a room</h2>
   <label for="name">Your name</label>
   <input
@@ -31,18 +35,29 @@
   />
   <fieldset>
     <legend>Room type</legend>
+    <!-- No ngModel: radios with the same name share its disabled state. -->
     @for (roomType of roomTypes; track roomType.id) {
       <label class="option">
-        <input type="radio" name="type" [value]="roomType.id" [(ngModel)]="type" />
+        <input
+          type="radio"
+          name="type"
+          [value]="roomType.id"
+          [checked]="roomType.id === type()"
+          [disabled]="roomType.comingSoon"
+          (change)="type.set(roomType.id)"
+        />
         <span>
           <strong>{{ roomType.name }}</strong>
-          {{ roomType.description }}
+          @if (roomType.comingSoon) {
+            <span class="badge soon">Coming soon</span>
+          }
+          <span class="option-text">{{ roomType.description }}</span>
         </span>
       </label>
     }
   </fieldset>
   <p id="create-error" class="error" role="alert">{{ createError() }}</p>
-  <button type="submit" [disabled]="creating()">
+  <button type="submit" class="secondary" [disabled]="creating()">
     {{ creating() ? 'Creating room…' : 'Create room' }}
   </button>
 </form>

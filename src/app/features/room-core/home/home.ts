@@ -20,7 +20,7 @@ export class Home {
   protected readonly maxNameLength = MAX_NAME_LENGTH;
   protected readonly code = signal('');
   protected readonly name = signal(inject(DeviceStore).get('displayName') ?? '');
-  protected readonly type = signal(this.roomTypes[0].id);
+  protected readonly type = signal(this.roomTypes.find((type) => !type.comingSoon)?.id ?? '');
   protected readonly creating = signal(false);
   protected readonly joinError = signal('');
   protected readonly createError = signal('');
@@ -28,7 +28,7 @@ export class Home {
   protected join(): void {
     const code = parseRoomCode(this.code());
     if (!code) {
-      this.joinError.set('Enter the 4 letters shown on the host’s phone.');
+      this.joinError.set('That isn’t a room code. Enter 4 letters.');
       return;
     }
     // The room page sends new players on to the join form.

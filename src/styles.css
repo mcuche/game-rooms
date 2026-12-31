@@ -61,6 +61,60 @@ a {
   margin-bottom: 0.25rem;
 }
 
+.brand {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  margin-bottom: 1.25rem;
+  text-align: center;
+}
+
+.brand img {
+  border-radius: 1rem;
+}
+
+.brand h1 {
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.brand .room-code {
+  display: block;
+  font-size: 3rem;
+  text-indent: 0.15em;
+}
+
+.join-card h2 {
+  font-size: 1.375rem;
+}
+
+.join-card button {
+  min-height: 3.5rem;
+  margin-top: 0.5rem;
+  font-size: 1.125rem;
+}
+
+/* Quieter than joining, because most people join. */
+.host-card {
+  border: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+  background: transparent;
+}
+
+.host-card button {
+  margin-top: 0.5rem;
+}
+
+.hint {
+  color: var(--muted);
+}
+
+.other-code {
+  display: block;
+  padding: 0.75rem;
+  text-align: center;
+}
+
 input:not([type='radio']) {
   width: 100%;
   min-height: 3rem;
@@ -72,10 +126,18 @@ input:not([type='radio']) {
   font: inherit;
 }
 
-.code-input {
-  font-size: 1.5rem !important;
-  font-weight: 700 !important;
+input.code-input {
+  min-height: 5rem;
+  border-width: 2px;
+  border-color: var(--accent);
+  /* Smaller on narrow screens, so that four wide letters fit. */
+  font-size: min(3rem, 13vw);
+  font-weight: 700;
+  line-height: 1;
   letter-spacing: 0.2em;
+  /* Balances the space after the last letter, so that the code is centred. */
+  text-indent: 0.2em;
+  text-align: center;
   text-transform: uppercase;
 }
 
@@ -133,6 +195,12 @@ legend {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+.option:has(:disabled) {
+  border-style: dashed;
+  color: var(--muted);
+  cursor: default;
+}
+
 .option input {
   flex: none;
   width: 1.25rem;
@@ -141,8 +209,15 @@ legend {
   accent-color: var(--accent);
 }
 
-.option strong {
-  display: block;
+.option > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  align-items: center;
+}
+
+.option-text {
+  flex-basis: 100%;
 }
 
 .error {
@@ -303,6 +378,12 @@ app-update-notice:not(:has(button)) {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--muted);
+}
+
+.badge.soon {
+  background: #ffb13d;
+  color: #2b1a00;
+  font-weight: 600;
 }
 
 /* Shrinks on short screens, so that the buttons below it stay in view. */
