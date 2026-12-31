@@ -17,6 +17,8 @@ describe('RoomPage', () => {
     HTMLDialogElement.prototype.showModal = function () {
       this.open = true;
     };
+    // Nor scrolling.
+    HTMLElement.prototype.scrollIntoView = vi.fn();
     fakes = createFakes();
     TestBed.configureTestingModule({
       providers: [
@@ -126,6 +128,37 @@ describe('RoomPage', () => {
       await vi.waitFor(() => expect(text()).toContain('You couldn’t take over. Try again.'));
       expect(text()).not.toContain('The host is back');
     }
+  });
+
+  it('lets a player leave straight away, and then shows them as away', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await fakes.store.addPlayer('ABCD', 'me', 'Ana');
+    open();
+    await vi.waitFor(() => expect(button('Leave room')).toBeDefined());
+    button('Leave room')!.click();
+    expect(navigate).toHaveBeenCalledWith(['/']);
+
+    const awaySince = async () =>
+      (await fakes.store.get('ABCD'))!.players.find((player) => player.id === 'me')!.awaySince;
+    expect(await awaySince()).toBeNull();
+    fixture.destroy();
+    expect(await awaySince()).toBe(fakes.clock.time);
+  });
+
+  it('asks the host to confirm before leaving', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fakes.auth.id = 'host';
+    open();
+    await vi.waitFor(() => expect(button('Leave room')).toBeDefined());
+    button('Leave room')!.click();
+    await vi.waitFor(() => expect(button('Stay')).toBeDefined());
+    button('Stay')!.click();
+    await vi.waitFor(() => expect(button('Stay')).toBeUndefined());
+    button('Leave room')!.click();
+    await vi.waitFor(() => expect(button('Stay')).toBeDefined());
+    expect(navigate).not.toHaveBeenCalled();
+    button('Leave room')!.click();
+    expect(navigate).toHaveBeenCalledWith(['/']);
   });
 
   it('says when the room closes', async () => {
