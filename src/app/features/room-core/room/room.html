@@ -16,14 +16,12 @@
 
 @if (open(); as current) {
   <header class="room-header">
-    <div>
-      <p>{{ roomType()?.name }}</p>
-      <h1 class="room-code">{{ current.room.code }}</h1>
-    </div>
+    <app-leave [code]="current.room.code" [isHost]="current.playerId === current.room.hostId" />
+    <p>{{ roomType()?.name }}</p>
+    <h1 class="room-code">{{ current.room.code }}</h1>
     <!-- A new host needs the code and QR code first. -->
-    <app-room-menu
+    <app-invite
       [code]="current.room.code"
-      [isHost]="current.playerId === current.room.hostId"
       [playerCount]="current.room.players.length"
       [startOpen]="justCreated"
     />
