@@ -8,14 +8,18 @@
   <!-- Pressing counts when the finger goes down. The click is for keyboards and screen readers. -->
   <button
     type="button"
-    class="buzzer"
-    [class.won]="won()"
-    [class.locked]="phase() === 'locked'"
+    [class]="'buzzer ' + look()"
     [disabled]="!canPress()"
     (pointerdown)="press()"
     (click)="press()"
   >
-    {{ buzzerLabel() }}
+    <!-- Only the cap moves, so the area that takes presses stays put. -->
+    <span class="buzzer-cap">
+      <svg class="buzzer-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path [attr.d]="buzzerIcon()" />
+      </svg>
+      {{ buzzerLabel() }}
+    </span>
   </button>
   <!-- Always there, so the controls below don't move when someone is locked out. -->
   <p class="lockouts">

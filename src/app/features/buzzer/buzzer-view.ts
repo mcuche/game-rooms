@@ -8,6 +8,25 @@ import { RoomTypeView } from '../../application/room-type';
 import { buzzerPhase, canPress, canPressEarly, hasPressed } from '../../domain/buzzer-round';
 import { findPlayer, Room } from '../../domain/room';
 
+/** How the buzzer looks. Also its CSS class. */
+type BuzzerLook = 'locked' | 'ready' | 'pressed' | 'won' | 'late' | 'locked-out' | 'interrupted';
+
+const LOCK_ICON = 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3';
+const CLOCK_ICON = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2';
+
+const LOOKS: Readonly<Record<BuzzerLook, { readonly label: string; readonly icon: string }>> = {
+  locked: { label: 'Locked', icon: LOCK_ICON },
+  ready: { label: 'Buzz!', icon: 'M13 3 5 14h6l-1 7 8-11h-6z' },
+  pressed: { label: 'Pressed', icon: 'M5 13l4 4L19 7' },
+  won: {
+    label: 'Answer!',
+    icon: 'M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1L7.6 14 3 9.6l6.3-.8z',
+  },
+  late: { label: 'Too late', icon: CLOCK_ICON },
+  'locked-out': { label: 'Locked out', icon: 'M6 6l12 12M18 6 6 18' },
+  interrupted: { label: 'On hold', icon: CLOCK_ICON },
+};
+
 @Component({
   selector: 'app-buzzer-view',
   templateUrl: './buzzer-view.html',
@@ -84,12 +103,14 @@ export class BuzzerView implements RoomTypeView {
     }
     switch (phase) {
       case 'locked':
-        return isHost ? 'The buzzers are locked.' : 'Wait for the host to unlock.';
+        return isHost
+          ? 'The buzzers are locked. Press now and you’re out.'
+          : 'Wait for the host. Pressing early locks you out.';
       case 'open':
         return 'Go!';
       case 'interrupted':
         return isHost
-          ? 'The host changed during this question. Reset, then replay it.'
+          ? 'The host changed. Reset, then replay it.'
           : 'The host changed. This question will be replayed.';
       case 'won': {
         const winner = findPlayer(this.room(), this.round()?.winnerId ?? '')?.name;
@@ -97,15 +118,26 @@ export class BuzzerView implements RoomTypeView {
       }
     }
   });
-  protected readonly buzzerLabel = computed(() => {
+  protected readonly look = computed<BuzzerLook>(() => {
     if (this.won()) {
-      return 'Answer!';
+      return 'won';
     }
     if (this.isLockedOut()) {
-      return 'Locked out';
+      return 'locked-out';
     }
-    return this.phase() === 'open' ? (this.pressed() ? 'Pressed' : 'Buzz!') : 'Locked';
+    switch (this.phase()) {
+      case 'locked':
+        return 'locked';
+      case 'open':
+        return this.pressed() ? 'pressed' : 'ready';
+      case 'won':
+        return 'late';
+      case 'interrupted':
+        return 'interrupted';
+    }
   });
+  protected readonly buzzerLabel = computed(() => LOOKS[this.look()].label);
+  protected readonly buzzerIcon = computed(() => LOOKS[this.look()].icon);
 
   constructor() {
     inject(KeepClockSynced).execute().pipe(takeUntilDestroyed()).subscribe();

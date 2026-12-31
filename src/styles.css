@@ -261,30 +261,107 @@ app-buzzer-view {
   gap: 0.75rem;
 }
 
+/* Room for two lines, so that the buzzer doesn't move when the text changes. */
 .buzzer-status {
-  font-size: 1.25rem;
+  display: grid;
+  align-items: center;
+  min-height: 3.5rem;
+  font-size: 1.125rem;
   font-weight: 600;
+  line-height: 1.75rem;
   text-align: center;
+  text-wrap: balance;
 }
 
+/* The housing that the cap sits in. */
 .buzzer {
+  --cap: #69736e;
+  --cap-light: #87918c;
+  --cap-side: #3f4743;
+  --cap-text: #ffffff;
+  --lift: 1.25rem;
+  display: grid;
+  place-items: center;
   width: min(100%, 18rem);
   margin: 0 auto;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   aspect-ratio: 1;
-  font-size: 2.5rem;
+  background: linear-gradient(#1b2320, #46524c);
+  box-shadow:
+    inset 0 0 0 0.375rem #55615b,
+    inset 0 0.75rem 1.25rem #000a,
+    0 0.5rem 1rem #0005;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.buzzer:disabled {
+  opacity: 1;
+}
+
+.buzzer-cap {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.25rem;
+  width: 80%;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 50% 15%, var(--cap-light), var(--cap) 55%);
+  /* The first shadow is the side of the cap, and gets shorter as the cap sinks. */
+  box-shadow:
+    0 var(--lift) 0 var(--cap-side),
+    0 calc(var(--lift) * 1.4) 1rem #000a,
+    inset 0 0.1875rem 0.125rem #fff6,
+    inset 0 -0.375rem 0.75rem #0003;
+  color: var(--cap-text);
+  font-size: 2rem;
+  line-height: 1.2;
+  transform: translateY(calc(var(--lift) * -0.5));
+  transition:
+    transform 80ms ease-out,
+    box-shadow 80ms ease-out;
+}
+
+.buzzer-icon {
+  width: 2.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.buzzer:active,
+.buzzer:is(.pressed, .late, .locked-out, .interrupted) {
+  --lift: 0.25rem;
+}
+
+.buzzer:is(.ready, .pressed) {
+  --cap: #ffb13d;
+  --cap-light: #ffd083;
+  --cap-side: #b36b00;
+  --cap-text: #2b1a00;
 }
 
 .buzzer.won {
-  opacity: 1;
-  animation: buzzer-flash 0.5s 4;
+  --cap: #14804f;
+  --cap-light: #35a873;
+  --cap-side: #0a4a2d;
 }
 
-.buzzer.locked {
-  opacity: 0.6;
+.buzzer.locked-out {
+  --cap: #b3301f;
+  --cap-light: #d0503d;
+  --cap-side: #6b1a10;
+}
+
+.buzzer.won .buzzer-cap {
+  animation: buzzer-flash 0.5s 4;
 }
 
 .lockouts {
@@ -295,13 +372,17 @@ app-buzzer-view {
 
 @keyframes buzzer-flash {
   50% {
-    background: var(--surface);
-    color: var(--accent);
+    background: #ffffff;
+    color: var(--cap);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .buzzer.won {
+  .buzzer.won .buzzer-cap {
     animation: none;
+  }
+
+  .buzzer-cap {
+    transition: none;
   }
 }
