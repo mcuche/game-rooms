@@ -105,7 +105,7 @@ export class BuzzerView implements RoomTypeView {
     () => this.pending() === 'press' || hasPressed(this.round() ?? null, this.playerId()),
   );
   /**
-   * The buzzer also takes presses before it opens: those lock the player out.
+   * The buzzer also takes presses while getting ready: those lock the player out.
    * While busy, the host's phone can show a round that the server hasn't confirmed yet.
    */
   protected readonly canPress = computed(() => {
@@ -127,9 +127,7 @@ export class BuzzerView implements RoomTypeView {
     }
     switch (phase) {
       case 'locked':
-        return isHost
-          ? 'The buzzers are locked. Press now and you’re out.'
-          : 'Wait for the host. Pressing early locks you out.';
+        return isHost ? 'The buzzers are locked.' : 'Wait for the host to unlock the buzzers.';
       case 'getting-ready':
         return 'Wait for it… Pressing early locks you out.';
       case 'open':

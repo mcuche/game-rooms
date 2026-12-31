@@ -65,9 +65,9 @@ describe('buzzer round', () => {
     expect(canPress(round(), true, ['ana'], 'ben', 'host')).toBe(true);
   });
 
-  it('lets a player press early once, only until the buzzers open', () => {
-    expect(canPressEarly(null, true, [], 'ana', 'host')).toBe(true);
-    expect(canPressEarly(null, true, ['ana'], 'ana', 'host')).toBe(false);
+  it('lets a player press early once, only while getting ready', () => {
+    expect(canPressEarly(null, false, [], 'ana', 'host')).toBe(false);
+    expect(canPressEarly(round(), false, [], 'ana', 'host')).toBe(true);
     expect(canPressEarly(round(), true, [], 'ana', 'host')).toBe(false);
     expect(canPressEarly(round({ winnerId: 'ben' }), true, [], 'ana', 'host')).toBe(false);
   });

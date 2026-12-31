@@ -133,12 +133,13 @@ describe('a buzzer question', () => {
     expect(await ana.store.press(CODE, 'ana', next, next)).toBe(true);
   });
 
-  it('counts a press just after the unlock on a phone that had not heard about it', async () => {
+  it('counts a press just after the unlock on a phone that still shows "Get ready"', async () => {
     const [host, ana] = [phone('host'), phone('ana')];
     await host.store.unlock(CODE, 'host', soon());
     const room = { code: CODE, type: 'buzzer', hostId: 'host', lastActiveAt: 0, players: [] };
+    await vi.waitFor(() => expect(ana.seen.round).toBeTruthy());
     await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(host.seen.round!.unlockedAt));
-    await ana.actions.press(room, null, false, [], 'ana');
+    await ana.actions.press(room, ana.seen.round!, false, [], 'ana');
     expect(ana.lockouts.ids).toEqual([]);
     await vi.waitFor(() => expect(host.seen.round?.winnerId).toBe('ana'));
   });

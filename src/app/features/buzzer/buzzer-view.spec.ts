@@ -80,14 +80,17 @@ describe('BuzzerView', () => {
 
   it('locks a player out for pressing early, and tells everyone', async () => {
     await open('ana');
-    expect(button().classList).toContain('locked');
+    const opensAt = fakes.clock.time + 3000;
+    await fakes.buzzer.unlock('ABCD', 'host', opensAt);
+    await vi.waitFor(() => expect(button().textContent).toContain('Get ready'));
     button().dispatchEvent(new Event('pointerdown'));
     button().click();
     await vi.waitFor(() => expect(button().textContent).toContain('Locked out'));
     expect(text()).toContain('You pressed too early.');
     expect(text()).toContain('Locked out: Ana');
     expect(button().disabled).toBe(true);
-    await fakes.buzzer.unlock('ABCD', 'host');
+    fakes.clock.time = opensAt;
+    await new Promise((resolve) => setTimeout(resolve, 300));
     await fixture.whenStable();
     expect(button().disabled).toBe(true);
     expect(control()).toBeNull();
@@ -154,12 +157,15 @@ describe('BuzzerView', () => {
     await vi.waitFor(() => expect(button().textContent).toContain('Buzz!'));
   });
 
-  it('locks a player out for pressing while getting ready', async () => {
+  it('takes no presses before the host unlocks', async () => {
+    const lockOut = vi.spyOn(fakes.buzzer, 'lockOut');
     await open('ana');
-    await fakes.buzzer.unlock('ABCD', 'host', fakes.clock.time + 3000);
-    await vi.waitFor(() => expect(button().textContent).toContain('Get ready'));
+    expect(button().disabled).toBe(true);
+    button().dispatchEvent(new Event('pointerdown'));
     button().click();
-    await vi.waitFor(() => expect(button().textContent).toContain('Locked out'));
+    await fixture.whenStable();
+    expect(lockOut).not.toHaveBeenCalled();
+    expect(text()).toContain('Wait for the host to unlock the buzzers.');
   });
 
   it('tells the other players that they were too late', async () => {
@@ -173,7 +179,8 @@ describe('BuzzerView', () => {
 
   it('warns that pressing early locks you out', async () => {
     await open('ana');
-    expect(text()).toContain('Pressing early locks you out.');
+    await fakes.buzzer.unlock('ABCD', 'host', fakes.clock.time + 3000);
+    await vi.waitFor(() => expect(text()).toContain('Pressing early locks you out.'));
   });
 
   it('asks a new host to reset and replay the question', async () => {
