@@ -490,6 +490,11 @@ app-buzzer-view {
   --cap-text: #2b1a00;
 }
 
+/* Grey like the locked buzzer, so that turning amber is the signal to press. */
+.buzzer.getting-ready {
+  --cap-text: #ffd083;
+}
+
 .buzzer.won {
   --cap: #14804f;
   --cap-light: #35a873;

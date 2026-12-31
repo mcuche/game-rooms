@@ -1,21 +1,24 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, EMPTY, switchMap } from 'rxjs';
+import { catchError, EMPTY, of, switchMap } from 'rxjs';
 import { BuzzerActions } from '../../application/buzzer/buzzer-actions';
 import { WatchBuzzer } from '../../application/buzzer/watch-buzzer';
+import { WinnerAlert } from '../../application/buzzer/winner-alert';
 import { KeepClockSynced } from '../../application/keep-clock-synced';
 import { RoomTypeView } from '../../application/room-type';
 import { buzzerPhase, canPress, canPressEarly, hasPressed } from '../../domain/buzzer-round';
 import { findPlayer, Room } from '../../domain/room';
 
 /** How the buzzer looks. Also its CSS class. */
-type BuzzerLook = 'locked' | 'ready' | 'pressed' | 'won' | 'late' | 'locked-out' | 'interrupted';
+type BuzzerLook =
+  'locked' | 'getting-ready' | 'ready' | 'pressed' | 'won' | 'late' | 'locked-out' | 'interrupted';
 
 const LOCK_ICON = 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3';
 const CLOCK_ICON = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2';
 
 const LOOKS: Readonly<Record<BuzzerLook, { readonly label: string; readonly icon: string }>> = {
   locked: { label: 'Locked', icon: LOCK_ICON },
+  'getting-ready': { label: 'Get ready', icon: CLOCK_ICON },
   ready: { label: 'Buzz!', icon: 'M13 3 5 14h6l-1 7 8-11h-6z' },
   pressed: { label: 'Pressed', icon: 'M5 13l4 4L19 7' },
   won: {
@@ -30,10 +33,16 @@ const LOOKS: Readonly<Record<BuzzerLook, { readonly label: string; readonly icon
 @Component({
   selector: 'app-buzzer-view',
   templateUrl: './buzzer-view.html',
+  host: {
+    '(document:click)': 'winnerAlert.prepare()',
+    // Pressing the buzzer disables it, so a finger on it causes no click.
+    '(document:touchend)': 'winnerAlert.prepare()',
+  },
 })
 export class BuzzerView implements RoomTypeView {
   private readonly actions = inject(BuzzerActions);
   private readonly watchBuzzer = inject(WatchBuzzer);
+  protected readonly winnerAlert = inject(WinnerAlert);
 
   readonly room = input.required<Room>();
   readonly playerId = input.required<string>();
@@ -56,6 +65,18 @@ export class BuzzerView implements RoomTypeView {
     ),
   );
 
+  private readonly unlockedAt = computed(() => this.round()?.unlockedAt ?? null);
+  /** The last round that opened. Kept by round, so a new one never looks open too soon. */
+  private readonly lastOpened = toSignal(
+    toObservable(this.unlockedAt).pipe(
+      switchMap((time) => (time === null ? of(null) : this.watchBuzzer.opening(time))),
+    ),
+    { initialValue: null },
+  );
+  private readonly opened = computed(
+    () => this.unlockedAt() !== null && this.lastOpened() === this.unlockedAt(),
+  );
+
   protected readonly lockedOut = toSignal(
     toObservable(this.code).pipe(
       switchMap((code) => this.watchBuzzer.lockouts(code)),
@@ -76,21 +97,24 @@ export class BuzzerView implements RoomTypeView {
   private readonly isLockedOut = computed(() => this.lockedOut().includes(this.playerId()));
 
   protected readonly isHost = computed(() => this.playerId() === this.room().hostId);
-  protected readonly phase = computed(() => buzzerPhase(this.round() ?? null, this.room().hostId));
+  protected readonly phase = computed(() =>
+    buzzerPhase(this.round() ?? null, this.opened(), this.room().hostId),
+  );
   /** Includes a press that is still on its way to the server. */
   private readonly pressed = computed(
     () => this.pending() === 'press' || hasPressed(this.round() ?? null, this.playerId()),
   );
   /**
-   * The buzzer also takes presses while it is locked: those lock the player out.
+   * The buzzer also takes presses before it opens: those lock the player out.
    * While busy, the host's phone can show a round that the server hasn't confirmed yet.
    */
   protected readonly canPress = computed(() => {
     const round = this.round() ?? null;
+    const { hostId } = this.room();
     return (
       !this.busy() &&
-      (canPress(round, this.lockedOut(), this.playerId(), this.room().hostId) ||
-        canPressEarly(round, this.lockedOut(), this.playerId()))
+      (canPress(round, this.opened(), this.lockedOut(), this.playerId(), hostId) ||
+        canPressEarly(round, this.opened(), this.lockedOut(), this.playerId(), hostId))
     );
   });
   protected readonly won = computed(() => this.round()?.winnerId === this.playerId());
@@ -98,7 +122,7 @@ export class BuzzerView implements RoomTypeView {
   protected readonly status = computed(() => {
     const isHost = this.isHost();
     const phase = this.phase();
-    if (this.isLockedOut() && (phase === 'locked' || phase === 'open')) {
+    if (this.isLockedOut() && phase !== 'won' && phase !== 'interrupted') {
       return 'You pressed too early. You’re out for this question.';
     }
     switch (phase) {
@@ -106,6 +130,8 @@ export class BuzzerView implements RoomTypeView {
         return isHost
           ? 'The buzzers are locked. Press now and you’re out.'
           : 'Wait for the host. Pressing early locks you out.';
+      case 'getting-ready':
+        return 'Wait for it… Pressing early locks you out.';
       case 'open':
         return 'Go!';
       case 'interrupted':
@@ -128,6 +154,8 @@ export class BuzzerView implements RoomTypeView {
     switch (this.phase()) {
       case 'locked':
         return 'locked';
+      case 'getting-ready':
+        return 'getting-ready';
       case 'open':
         return this.pressed() ? 'pressed' : 'ready';
       case 'won':
@@ -141,10 +169,10 @@ export class BuzzerView implements RoomTypeView {
 
   constructor() {
     inject(KeepClockSynced).execute().pipe(takeUntilDestroyed()).subscribe();
-    effect(() => {
+    effect((onCleanup) => {
       if (this.won()) {
-        // Safari on iPhone doesn't support vibration. The buzzer flashes everywhere.
-        navigator.vibrate?.([200, 100, 200]);
+        // Ends when the host resets, or the player leaves.
+        onCleanup(this.winnerAlert.start());
       }
     });
   }
@@ -155,7 +183,13 @@ export class BuzzerView implements RoomTypeView {
 
   protected press(): Promise<void> {
     return this.run('press', () =>
-      this.actions.press(this.room(), this.round() ?? null, this.lockedOut(), this.playerId()),
+      this.actions.press(
+        this.room(),
+        this.round() ?? null,
+        this.opened(),
+        this.lockedOut(),
+        this.playerId(),
+      ),
     );
   }
 

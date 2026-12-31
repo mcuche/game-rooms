@@ -62,10 +62,10 @@ The earliest press wins, measured on a synced clock so slower Wi-Fi doesn’t de
 
 **Question cycle**
 
-1. The host unlocks the buzzers.
+1. The host unlocks the buzzers. Everyone sees "Get ready", and the buzzers open after a random 2 to 5 seconds that isn't shown.
 2. Players press, the host included; each press carries the phone’s synced timestamp.
 3. The host's phone waits a short collection window (about 150 ms) after the first press arrives, then picks the earliest timestamp and saves the winner.
-4. Everyone sees who won; the winner’s phone vibrates and flashes.
+4. Everyone sees who won; the winner’s phone vibrates for 5 seconds, plays a sound and flashes. iPhones can't vibrate from a web app.
 5. The host resets for the next question.
 
 **Clock sync**
@@ -74,12 +74,12 @@ The earliest press wins, measured on a synced clock so slower Wi-Fi doesn’t de
 - In a buzzer room, each phone therefore measures its own offset: it writes 8 server timestamps, times the round trips, and keeps the offset from the fastest one. It does so on entering, after a reconnect, on returning to the app and every 2 minutes. Until that works, it uses Firebase's estimate.
 - Known limit: if a phone sends much slower than it receives, or the other way around, its press times are off by half the difference.
 - Clients stamp presses with server-adjusted time.
-- Security rules reject timestamps that are implausible (more than a second in the future, or earlier than the unlock).
+- Security rules reject timestamps that are implausible (more than a second in the future, or earlier than the buzzers opened).
 
 **Early-press lockout**
 
-- A press before the host unlocks locks that player out for the rest of the question. This includes the host.
-- The synced press time decides, so a press just after the unlock counts even if that phone hadn't heard about the unlock yet.
+- A press before the buzzers open, also during "Get ready", locks that player out for the rest of the question. This includes the host.
+- The synced press time decides, so a press just after the buzzers open counts even if that phone hadn't noticed yet.
 - Everyone sees who is locked out.
 - The host can clear all lockouts at any time; reset also clears them.
 

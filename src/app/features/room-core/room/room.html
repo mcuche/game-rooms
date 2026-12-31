@@ -24,7 +24,7 @@
     <app-invite
       [code]="current.room.code"
       [playerCount]="current.room.players.length"
-      [startOpen]="current.room.players.length === 1"
+      [startOpen]="justCreated"
     />
   </header>
 

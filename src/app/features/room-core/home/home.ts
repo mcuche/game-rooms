@@ -6,6 +6,7 @@ import { DeviceStore } from '../../../application/device-store';
 import { ROOM_TYPES } from '../../../application/room-type';
 import { MAX_NAME_LENGTH, parseDisplayName } from '../../../domain/player';
 import { parseRoomCode } from '../../../domain/room-code';
+import { ROOM_CREATED } from '../room-created';
 
 @Component({
   selector: 'app-home',
@@ -44,7 +45,7 @@ export class Home {
     this.creating.set(true);
     try {
       const code = await this.createRoom.execute(this.type(), this.name());
-      await this.router.navigate(['/room', code]);
+      await this.router.navigate(['/room', code], { info: ROOM_CREATED });
     } catch (error) {
       console.error(error);
       this.createError.set('The room couldn’t be created. Check your connection and try again.');

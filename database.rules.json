@@ -60,10 +60,11 @@
         // The buzzer room's current question. It is missing while the buzzers are locked.
         "buzzer": {
           // The host unlocks by starting a round, and resets by deleting it.
-          ".write": "auth != null && data.parent().child('hostId').val() === auth.uid && (!newData.exists() || (!data.exists() && data.parent().child('type').val() === 'buzzer' && data.parent().child('lastActiveAt').val() >= now - 43200000 && newData.child('unlockedAt').val() === now && newData.child('openedBy').val() === auth.uid && !newData.child('presses').exists() && !newData.child('winnerId').exists()))",
+          // The buzzers open up to 5 seconds later. The extra second is for the host's clock.
+          ".write": "auth != null && data.parent().child('hostId').val() === auth.uid && (!newData.exists() || (!data.exists() && data.parent().child('type').val() === 'buzzer' && data.parent().child('lastActiveAt').val() >= now - 43200000 && newData.child('unlockedAt').val() >= now && newData.child('unlockedAt').val() <= now + 6000 && newData.child('openedBy').val() === auth.uid && !newData.child('presses').exists() && !newData.child('winnerId').exists()))",
           ".validate": "newData.hasChildren(['unlockedAt', 'openedBy'])",
           "unlockedAt": {
-            ".validate": "newData.val() === now || newData.val() === data.val()"
+            ".validate": "newData.isNumber() && ((newData.val() >= now && newData.val() <= now + 6000) || newData.val() === data.val())"
           },
           "openedBy": {
             ".validate": "newData.isString()"
@@ -96,11 +97,11 @@
             ".validate": false
           }
         },
-        // When players pressed before the unlock, which locks them out until the host clears it.
+        // When players pressed before the buzzers opened, which locks them out until the host clears it.
         "buzzerLockouts": {
           ".write": "auth != null && data.parent().child('hostId').val() === auth.uid && !newData.exists()",
           "$uid": {
-            // Players lock out only themselves. If the unlock came before the press, it isn't early.
+            // Players lock out only themselves. If the buzzers opened before the press, it isn't early.
             ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('rooms').child($code).child('type').val() === 'buzzer' && root.child('rooms').child($code).child('lastActiveAt').val() >= now - 43200000 && root.child('rooms').child($code).child('players').child(auth.uid).exists()",
             ".validate": "newData.isNumber() && newData.val() <= now + 1000 && (!root.child('rooms').child($code).child('buzzer').exists() || newData.val() < root.child('rooms').child($code).child('buzzer').child('unlockedAt').val())"
           }

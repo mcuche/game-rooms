@@ -225,6 +225,22 @@ describe('buzzer', () => {
     await assertFails(unlock('host'));
   });
 
+  it('lets the host open the buzzers a few seconds later, but not much later', async () => {
+    await seed();
+    await assertFails(unlock('host', { unlockedAt: Date.now() + 9_000 }));
+    await assertFails(unlock('host', { unlockedAt: 'soon' }));
+    await assertSucceeds(unlock('host', { unlockedAt: Date.now() + 5_000 }));
+  });
+
+  it('refuses presses until the buzzers open, and counts them as early', async () => {
+    await seed();
+    const opensAt = Date.now() + 5_000;
+    await assertSucceeds(unlock('host', { unlockedAt: opensAt }));
+    await assertFails(press('guest', opensAt));
+    await assertFails(press('guest', opensAt, 'guest', opensAt));
+    await assertSucceeds(lockOut('guest', Date.now()));
+  });
+
   it('is only for buzzer rooms', async () => {
     await seed();
     await env.withSecurityRulesDisabled(async (context) => {
