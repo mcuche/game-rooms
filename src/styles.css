@@ -386,6 +386,10 @@ app-update-notice:not(:has(button)) {
   font-weight: 600;
 }
 
+.leave {
+  width: 100%;
+}
+
 /* Shrinks on short screens, so that the buttons below it stay in view. */
 .qr {
   width: clamp(9rem, 100dvh - 25.5rem, 15rem);
