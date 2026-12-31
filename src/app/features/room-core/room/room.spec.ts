@@ -46,7 +46,12 @@ describe('RoomPage', () => {
       (element) => element.textContent.trim() === label,
     );
 
-  const dialog = () => (fixture.nativeElement as HTMLElement).querySelector('dialog');
+  const dialog = () =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('app-invite dialog');
+  const leaveDialog = () =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('app-leave dialog');
+  const leaveButton = () =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.leave');
 
   it('opens the invite for a new room, and keeps it open as players join', async () => {
     fakes.auth.id = 'host';
@@ -126,6 +131,34 @@ describe('RoomPage', () => {
       await vi.waitFor(() => expect(text()).toContain('You couldn’t take over. Try again.'));
       expect(text()).not.toContain('The host is back');
     }
+  });
+
+  it('lets a player leave straight away, and then shows them as away', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await fakes.store.addPlayer('ABCD', 'me', 'Ana');
+    open();
+    await vi.waitFor(() => expect(leaveButton()).not.toBeNull());
+    leaveButton()!.click();
+    expect(leaveDialog()!.open).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/']);
+
+    const awaySince = async () =>
+      (await fakes.store.get('ABCD'))!.players.find((player) => player.id === 'me')!.awaySince;
+    expect(await awaySince()).toBeNull();
+    fixture.destroy();
+    expect(await awaySince()).toBe(fakes.clock.time);
+  });
+
+  it('asks the host to confirm before leaving', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fakes.auth.id = 'host';
+    open();
+    await vi.waitFor(() => expect(leaveButton()).not.toBeNull());
+    leaveButton()!.click();
+    expect(leaveDialog()!.open).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+    button('Leave room')!.click();
+    expect(navigate).toHaveBeenCalledWith(['/']);
   });
 
   it('says when the room closes', async () => {

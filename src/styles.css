@@ -242,16 +242,29 @@ legend {
   color: var(--bg);
 }
 
+/* Two rows: leave and the room type, then the code and the invite. */
 .room-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
+  column-gap: 1rem;
+  margin: -0.75rem 0 1rem;
 }
 
-.room-header > div > p {
+.room-header > p {
   color: var(--muted);
+}
+
+.room-header > app-invite {
+  justify-self: end;
+}
+
+button.leave {
+  margin-left: -0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
 }
 
 .room-code {
@@ -262,7 +275,7 @@ legend {
   letter-spacing: 0.15em;
 }
 
-.invite {
+.dialog {
   width: min(100% - 2rem, 24rem);
   padding: 1.25rem;
   border: 0;
@@ -272,16 +285,16 @@ legend {
   text-align: center;
 }
 
-.invite[open] {
+.dialog[open] {
   display: grid;
   gap: 0.75rem;
 }
 
-.invite::backdrop {
+.dialog::backdrop {
   background: #000a;
 }
 
-.invite h2 {
+.dialog h2 {
   margin: 0;
 }
 

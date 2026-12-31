@@ -17,7 +17,7 @@ import {
     <button type="button" class="secondary" (click)="show()">Invite</button>
 
     <!-- A dialog, so that opening it never moves the room type's controls. -->
-    <dialog #dialog class="invite" aria-labelledby="invite-title">
+    <dialog #dialog class="dialog invite" aria-labelledby="invite-title">
       <h2 id="invite-title">Invite players</h2>
       <p class="room-code">{{ code() }}</p>
       @if (qrCode.hasValue()) {
