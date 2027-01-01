@@ -106,6 +106,71 @@
             ".validate": "newData.isNumber() && newData.val() <= now + 1000 && (!root.child('rooms').child($code).child('buzzer').exists() || newData.val() < root.child('rooms').child($code).child('buzzer').child('unlockedAt').val())"
           }
         },
+        // What can be traded: r0 to r9, in the order the host listed them.
+        "tradeResources": {
+          // The host can change them while there are no offers.
+          ".write": "auth != null && data.parent().child('hostId').val() === auth.uid && data.parent().child('lastActiveAt').val() >= now - 43200000 && !data.parent().child('tradeOffers').exists() && newData.hasChildren(['r0', 'r1'])",
+          ".validate": "data.parent().child('type').val() === 'trading'",
+          "$resource": {
+            ".validate": "$resource.matches(/^r[0-9]$/) && newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+          }
+        },
+        // The trading room's open and agreed offers. They are deleted once done or cancelled.
+        "tradeOffers": {
+          ".validate": "data.parent().child('type').val() === 'trading'",
+          "$offerId": {
+            // Players post offers as themselves, without replies. The creator, the picked player and
+            // the host can delete one. Deleting it twice is fine, because both sides can tap Done.
+            ".write": "auth != null && ((!data.exists() && newData.child('createdBy').val() === auth.uid && root.child('rooms').child($code).child('lastActiveAt').val() >= now - 43200000 && root.child('rooms').child($code).child('players').child(auth.uid).exists() && !newData.child('replies').exists()) || (!newData.exists() && (!data.exists() || data.child('createdBy').val() === auth.uid || data.child('picked').child('playerId').val() === auth.uid || root.child('rooms').child($code).child('hostId').val() === auth.uid)))",
+            ".validate": "newData.hasChildren(['createdBy', 'createdAt', 'give', 'want'])",
+            "createdBy": {
+              ".validate": "newData.isString()"
+            },
+            "createdAt": {
+              ".validate": "newData.val() === now"
+            },
+            // The amount of each resource: whole numbers from 1 to 99.
+            "$side": {
+              ".validate": "($side === 'give' || $side === 'want') && newData.hasChildren()",
+              "$resource": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99 && newData.val() % 1 === 0 && root.child('rooms').child($code).child('tradeResources').child($resource).exists()"
+              }
+            },
+            "replies": {
+              "$uid": {
+                // Everyone but the creator can reply once, for themselves, and withdraw it, until a
+                // reply is picked. A reply can't be edited, so a new one always has a new time.
+                ".write": "auth != null && auth.uid === $uid && !root.child('rooms').child($code).child('tradeOffers').child($offerId).child('picked').exists() && (!newData.exists() || (!data.exists() && root.child('rooms').child($code).child('tradeOffers').child($offerId).exists() && root.child('rooms').child($code).child('tradeOffers').child($offerId).child('createdBy').val() !== auth.uid && root.child('rooms').child($code).child('lastActiveAt').val() >= now - 43200000 && root.child('rooms').child($code).child('players').child(auth.uid).exists()))",
+                // A counter has both sides. Without them, the player accepts the offer.
+                ".validate": "newData.hasChildren(['repliedAt']) && newData.child('give').exists() === newData.child('want').exists()",
+                "repliedAt": {
+                  ".validate": "newData.val() === now"
+                },
+                "$side": {
+                  ".validate": "($side === 'give' || $side === 'want') && newData.hasChildren()",
+                  "$resource": {
+                    ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99 && newData.val() % 1 === 0 && root.child('rooms').child($code).child('tradeResources').child($resource).exists()"
+                  }
+                }
+              }
+            },
+            "picked": {
+              // The creator picks once.
+              ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('createdBy').val() === auth.uid && root.child('rooms').child($code).child('lastActiveAt').val() >= now - 43200000",
+              // The time must match, so a reply that was replaced in the meantime can't be picked.
+              ".validate": "newData.hasChildren(['playerId', 'repliedAt']) && newData.child('playerId').isString() && newData.child('repliedAt').val() === data.parent().child('replies').child(newData.child('playerId').val()).child('repliedAt').val()",
+              "playerId": {
+                ".validate": true
+              },
+              "repliedAt": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
         "$other": {
           ".validate": false
         }

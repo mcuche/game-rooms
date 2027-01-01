@@ -11,6 +11,7 @@ import { ClockSync } from './application/clock-sync';
 import { DeviceStore } from './application/device-store';
 import { RoomStore } from './application/room-store';
 import { ROOM_TYPES } from './application/room-type';
+import { TradingStore } from './application/trading/trading-store';
 import { buzzerRoomType } from './features/buzzer/buzzer-room-type';
 import { tradingRoomType } from './features/trading/trading-room-type';
 import { BrowserWinnerAlert } from './infrastructure/browser-winner-alert';
@@ -18,6 +19,7 @@ import { FirebaseAuth } from './infrastructure/firebase-auth';
 import { FirebaseBuzzerStore } from './infrastructure/firebase-buzzer-store';
 import { FirebaseClock } from './infrastructure/firebase-clock';
 import { FirebaseRoomStore } from './infrastructure/firebase-room-store';
+import { FirebaseTradingStore } from './infrastructure/firebase-trading-store';
 import { LocalDeviceStore } from './infrastructure/local-device-store';
 import { ServiceWorkerUpdates } from './infrastructure/service-worker-updates';
 
@@ -36,6 +38,7 @@ export const appConfig: ApplicationConfig = {
     { provide: RoomStore, useClass: FirebaseRoomStore },
     { provide: BuzzerStore, useClass: FirebaseBuzzerStore },
     { provide: WinnerAlert, useClass: BrowserWinnerAlert },
+    { provide: TradingStore, useClass: FirebaseTradingStore },
     { provide: ROOM_TYPES, useValue: [buzzerRoomType, tradingRoomType] },
   ],
 };

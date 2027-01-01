@@ -92,21 +92,32 @@ A live offer board for open trading; what players own stays secret, and the real
 
 **Resources**
 
-- The host picks a template on creation: Catan (wood, brick, wool, grain, ore) or a custom list for any game.
+- The host chooses them inside the room: Catan (wood, brick, wool, grain, ore) or a custom list of 2 to 10 for any game. The others wait.
+- The host can change them while there are no offers.
 
 **Offers**
 
-- Any player posts an offer: give X, want Y, in amounts per resource.
-- Every player sees the board update live.
-- Other players can accept or send a counter-offer.
-- If several players accept, the offer’s creator picks one; the trade happens on the table and the offer closes.
+- Any player posts offers: give X, want Y, in amounts per resource (1 to 99). A player can have several open.
+- Every player sees the board update live. New offers go at the bottom, so buttons don't move from under a finger.
+- Other players reply: they accept, or counter with their own amounts. A counter is a reply, not a new offer, and can't be countered itself.
+- Each player has one reply per offer. They can withdraw it, and then reply again, until someone is picked.
+- The offer’s creator picks one reply. If that reply changed in the meantime, the pick is refused.
+- After the swap on the table, the creator or the picked player taps **Done**.
 
 **Cancelling**
 
 - The player who made an offer can cancel it.
 - The host can cancel any offer, to clear stale ones.
+- Both can do so at any point before **Done**, even after a reply was picked.
 
-**Offer states:** open → accepted (creator picks a partner) → done, or open → cancelled.
+**Offer states:** open → agreed (creator picks a reply) → done, or open or agreed → cancelled. Done and cancelled offers are deleted, so v1 has no history.
+
+**Database**, under `rooms/$code`
+
+- `tradeResources/{r0, r1, …}`: the resource's name.
+- `tradeOffers/$offerId`: `createdBy`, `createdAt`, `give` and `want` (such as `{ r0: 2 }`), plus:
+  - `replies/$uid`: `repliedAt`, and `give` and `want` if it is a counter. These are seen from the offer's creator, like the offer itself: `give` is what the creator hands over.
+  - `picked`: `playerId`, and `repliedAt`, which must match the reply.
 
 No inventory tracking and no turn tracking: any player can trade with any other at any time.
 
@@ -119,7 +130,10 @@ The core and the buzzer come first, because the buzzer tests the hardest part (r
 3. ✅ **Clock sync:** measure each phone's clock offset and add the collection window. Still to do: test with phones on different networks.
 4. ✅ **Lockout:** early-press lockout and the host’s clear button.
 5. **Play-test** at a real quiz night and fix what feels off.
-6. **Trading room:** resource templates, offer board, accept, counter, pick partner, cancel.
+6. **Trading room**, in three steps. It stays "Coming soon" until the last one.
+   1. ✅ Logic, database store and security rules.
+   2. Choose resources; post, see and cancel offers.
+   3. Accept, counter, pick and done.
 7. **Play-test** with a game of Catan.
 
 ## Later, not in v1
