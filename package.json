@@ -8,7 +8,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "emulators": "firebase emulators:start --project demo-game-rooms",
-    "test:firebase": "firebase emulators:exec --only database --project demo-game-rooms \"vitest run --root . --dir tests --no-file-parallelism\""
+    "test:firebase": "firebase emulators:exec --only database --project demo-game-rooms \"vitest run --root . --dir tests --no-file-parallelism\"",
+    "deploy:rules": "firebase deploy --only database --project game-rooms-4d887"
   },
   "private": true,
   "packageManager": "npm@10.9.9",

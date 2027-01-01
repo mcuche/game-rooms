@@ -34,7 +34,7 @@ database.rules.json  # Realtime Database security rules
 - One feature folder per room type, plus `room-core`.
 - Use database transactions when several players can write the same value.
 - Security rules deny by default. Update them in the same change as any new database path.
-- I publish `database.rules.json` in the Firebase console by hand, before merging. Tell me whenever it changes, and keep new rules working with the version that is live.
+- I publish `database.rules.json` myself with `npm run deploy:rules`, before merging. Never run it yourself. Tell me whenever it changes, and keep new rules working with the version that is live.
 - Leave Firebase's automatic clean-up of anonymous accounts off.
 - The Firebase web config is public and can be committed. Never commit service account keys.
 - Tests: the Angular default test runner. Test the core logic first: picking the earliest press, lockout rules, and offer state transitions.
