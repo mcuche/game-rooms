@@ -16,9 +16,19 @@ import { Clock } from '../application/clock';
 import { ClockSync } from '../application/clock-sync';
 import { DeviceStore } from '../application/device-store';
 import { NewRoom, RoomStore } from '../application/room-store';
+import { TradingStore } from '../application/trading/trading-store';
 import { BuzzerRound, isEarly } from '../domain/buzzer-round';
 import { Player } from '../domain/player';
 import { canClaimHost, isExpired, Room } from '../domain/room';
+import {
+  canPick,
+  canReply,
+  canWithdraw,
+  TradeOffer,
+  TradeReply,
+  TradeTerms,
+} from '../domain/trade-offer';
+import { TradeResource } from '../domain/trade-resources';
 
 export class FakeClock extends Clock {
   time = 1_000_000_000;
@@ -227,6 +237,95 @@ export class InMemoryBuzzerStore extends BuzzerStore {
   }
 }
 
+/** Holds one board, whatever the room code. Refuses what the security rules refuse in a race. */
+export class InMemoryTradingStore extends TradingStore {
+  readonly resources = new BehaviorSubject<readonly TradeResource[]>([]);
+  readonly offers = new BehaviorSubject<readonly TradeOffer[]>([]);
+  private nextId = 0;
+
+  constructor(private readonly clock: Clock) {
+    super();
+  }
+
+  watchResources(): Observable<readonly TradeResource[]> {
+    return this.resources;
+  }
+
+  watchOffers(): Observable<readonly TradeOffer[]> {
+    return this.offers;
+  }
+
+  async saveResources(_code: string, resources: readonly TradeResource[]): Promise<boolean> {
+    if (this.offers.value.length > 0) {
+      return false;
+    }
+    this.resources.next(resources);
+    return true;
+  }
+
+  async postOffer(_code: string, playerId: string, terms: TradeTerms): Promise<boolean> {
+    const offer: TradeOffer = {
+      id: `offer${this.nextId++}`,
+      createdBy: playerId,
+      createdAt: this.clock.now(),
+      terms,
+      replies: [],
+      picked: null,
+    };
+    this.offers.next([...this.offers.value, offer]);
+    return true;
+  }
+
+  async reply(
+    _code: string,
+    offerId: string,
+    playerId: string,
+    counter: TradeTerms | null,
+  ): Promise<boolean> {
+    const reply: TradeReply = { playerId, repliedAt: this.clock.now(), counter };
+    return this.change(
+      offerId,
+      (offer) => canReply(offer, playerId),
+      (offer) => ({ ...offer, replies: [...offer.replies, reply] }),
+    );
+  }
+
+  async withdraw(_code: string, offerId: string, playerId: string): Promise<boolean> {
+    return this.change(
+      offerId,
+      (offer) => canWithdraw(offer, playerId),
+      (offer) => ({ ...offer, replies: offer.replies.filter((r) => r.playerId !== playerId) }),
+    );
+  }
+
+  async pick(_code: string, offerId: string, reply: TradeReply): Promise<boolean> {
+    const { playerId, repliedAt } = reply;
+    return this.change(
+      offerId,
+      (offer) => canPick(offer, reply, offer.createdBy),
+      (offer) => ({ ...offer, picked: { playerId, repliedAt } }),
+    );
+  }
+
+  async deleteOffer(_code: string, offerId: string): Promise<boolean> {
+    this.offers.next(this.offers.value.filter((offer) => offer.id !== offerId));
+    return true;
+  }
+
+  private change(
+    offerId: string,
+    allowed: (offer: TradeOffer) => boolean,
+    apply: (offer: TradeOffer) => TradeOffer,
+  ): boolean {
+    const offer = this.offers.value.find(({ id }) => id === offerId);
+    if (!offer || !allowed(offer)) {
+      return false;
+    }
+    this.offers.next(this.offers.value.map((other) => (other === offer ? apply(offer) : other)));
+    return true;
+  }
+}
+
 export class FakeWinnerAlert extends WinnerAlert {
   started = 0;
   active = false;
@@ -249,6 +348,7 @@ export function createFakes() {
   const device = new FakeDeviceStore();
   const store = new InMemoryRoomStore(clock);
   const buzzer = new InMemoryBuzzerStore(clock);
+  const trading = new InMemoryTradingStore(clock);
   const alert = new FakeWinnerAlert();
   const providers: Provider[] = [
     { provide: Clock, useValue: clock },
@@ -257,7 +357,8 @@ export function createFakes() {
     { provide: DeviceStore, useValue: device },
     { provide: RoomStore, useValue: store },
     { provide: BuzzerStore, useValue: buzzer },
+    { provide: TradingStore, useValue: trading },
     { provide: WinnerAlert, useValue: alert },
   ];
-  return { clock, clockSync, auth, device, store, buzzer, alert, providers };
+  return { clock, clockSync, auth, device, store, buzzer, trading, alert, providers };
 }
